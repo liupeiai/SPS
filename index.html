@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a101d">
+<title>SPS Lab · 星族合成实验室 | liupeiai</title>
+<meta name="description" content="用 BC03 和 BPASS 星族模型探索紫外至近红外的光谱、绝对星等和电离光子产生率。支持模型对比、年龄演化及 CSV 和 PNG 导出。">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lab.css">
+<link rel="icon" href="logo.svg">
+<link rel="preload" as="fetch" crossorigin href="data/b2.bin">
+</head>
+<body>
+<header><div class="nav wrap">
+ <div class="brand"><img src="logo.svg" width="40" height="40" alt=""><div>SPS <span>Lab</span></div></div>
+ <nav><button class="tab active" data-tab="sed"><i data-i="wave"></i>光谱分析</button><button class="tab" data-tab="age"><i data-i="trend"></i>星族演化</button></nav>
+ <div class="end"><a class="repo" target="_blank" rel="noopener noreferrer" href="https://github.com/liupeiai/SPS" title="打开 liupeiai/SPS 仓库" aria-label="GitHub · liupeiai/SPS"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9 21v-3.5c0-1 .4-1.8 1-2.4-4-.45-6.4-2.15-6.4-6.1 0-1.4.5-2.65 1.5-3.64C4.7 4.35 4.7 3 5.2 2c1.1 0 2.7.5 4.2 1.46 1.9-.5 3.6-.5 5.3 0C16 2.55 17.4 2 18.8 2c.46 1.2.45 2.45.07 3.4 1 .95 1.53 2.22 1.53 3.6 0 3.9-2.2 5.6-6.45 6.1.7.6 1.05 1.4 1.05 2.4V21M9 19c-3 .85-4.5 0-5.3-1.7-.4-.8-.9-1.25-1.7-1.4"/></svg><span>liupeiai / SPS</span></a><button id="help" class="text" aria-label="模型说明"><i data-i="book"></i><span>模型说明</span></button>
+ <div class="pop"><button id="export" class="export" aria-expanded="false"><i data-i="download"></i><span>导出数据</span><i data-i="down"></i></button>
+ <div id="exports" class="menu" hidden><button data-save="spec">光谱数据 · CSV</button><button data-save="info">参数与指标 · CSV</button><button data-save="age">演化数据 · CSV</button><button data-save="pic">当前图表 · PNG</button></div></div></div>
+</div></header>
+<main class="wrap">
+ <section class="intro" aria-label="星族合成实验室">
+  <canvas id="cosmos" aria-hidden="true"></canvas>
+  <div class="introText"><h1>星族合成实验室</h1>
+  <p>调节星族参数，观察紫外至近红外的光谱变化。点击指标可查看年龄演化。</p></div>
+  <div class="quick"><div class="quickTitle"><i data-i="layers"></i>快速实验<span id="demoStatus"></span></div>
+   <div class="quickBtns"><button data-example="age">年龄对比</button><button data-example="models">单星与双星</button><button data-example="sf">成星历史</button><button id="restore" hidden>退出示例</button></div>
+  </div>
+ </section>
+ <div id="context" class="context" hidden></div>
+ <aside class="panel controls">
+ <div class="sectionhead"><h2><i data-i="sliders"></i>星族参数</h2><button id="reset" class="text small"><i data-i="reset"></i>重置</button></div>
+ <div class="form">
+ <div class="fieldset full">
+ <label for="model">合成模型</label>
+ <div class="modelbox"><canvas id="stars" aria-hidden="true"></canvas>
+ <div id="modeltext"><b>BC03 <em>单星</em></b><span>Kroupa IMF</span></div><i data-i="down"></i>
+ <select id="model"><option value="b">BC03 · 单星 · Kroupa IMF</option><option value="p">BPASS · 双星 · imf135_300</option></select></div></div>
+ <div class="fieldset full">
+ <label>恒星形成历史</label>
+ <div class="switch sf"><button data-sf="s" class="on">瞬时星暴</button><button data-sf="c">持续成星</button></div></div>
+ <div class="fieldset">
+ <div class="between"><label for="ageN">星族年龄 <var>t</var></label>
+ <div class="val"><input id="ageN" type="number" min="1" max="13800" step="any" value="10"><span>Myr</span></div></div>
+ <input type="range" min="0" max="1000" step="1" id="age" aria-label="星族年龄">
+ <div class="between ticks"><span>1 Myr</span><span>13.8 Gyr</span></div>
+ </div>
+ <div class="fieldset">
+ <div class="between"><label for="metal">金属丰度 <var>Z</var></label>
+ <div class="val sel"><select id="metal"></select><i data-i="down"></i></div></div>
+ <input type="range" min="0" max="6" id="zi" aria-label="金属质量分数">
+ <div class="between ticks"><span id="zmin"></span><span id="zmax"></span></div>
+ </div>
+ <div class="fieldset">
+ <div class="between"><label for="massN">初始质量 <var>log M</var></label>
+ <div class="val"><input id="massN" type="number" min="3" max="12" step="any" value="6"><span>dex</span></div></div>
+ <input type="range" min="3" max="12" step=".01" id="mass" aria-label="初始质量的十进对数">
+ <div class="between ticks"><span>10³ M☉</span><span>10¹² M☉</span></div>
+ </div>
+ <div class="fieldset" id="redshift">
+ <div class="between"><label for="redN">波长红移 <var>z</var></label><div class="val"><input id="redN" type="number" min="0" max="20" step="any" value="0"></div></div>
+ <input type="range" min="0" max="20" step=".01" id="red" aria-label="波长红移">
+ <div class="between ticks"><span>0</span><span>20</span></div>
+ </div>
+ </div>
+ <div class="controlfoot"><button class="compare" id="pin"><i data-i="plus"></i>添加到对比</button></div>
+ </aside>
+ <div class="content">
+ <section id="plotpanel" class="panel plotpanel">
+  <div class="charthead">
+  <div class="charttitle"><h2 id="plotTitle">光谱能量分布</h2><span id="frameTag">静止系</span></div>
+  <div class="tools">
+   <div id="ywrap" class="selectbox"><select id="yaxis" aria-label="光谱纵轴"><option value="e">λLλ</option><option value="l">Lλ</option><option value="n">Lν</option></select><i data-i="down"></i></div>
+   <div id="mwrap" class="selectbox" hidden><select id="metric" aria-label="演化指标"></select><i data-i="down"></i></div>
+   <button class="square" id="expand" aria-label="放大图表" title="放大图表"><i data-i="expand"></i></button>
+  </div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="plot" id="plot">
+    <canvas id="graph" aria-label="星族光谱与演化交互图，可拖动选择区间" tabindex="0"></canvas>
+    <div id="tip" hidden></div><button id="undo" hidden>恢复范围</button>
+    <div id="pending" hidden><span>正在读取星族网格…</span><button id="retry" hidden>重试</button></div>
+  </div>
+  <div id="ctls" class="toolbar">
+   <div class="bands"><button class="on" data-band="all">总览</button><button data-band="ion">电离紫外</button><button data-band="uv">紫外</button><button data-band="opt">可见光</button><button data-band="nir">近红外</button></div>
+   <div class="graphopts"><label class="check"><input type="checkbox" id="lines" checked><span></span>谱线标记</label>
+   <label class="check"><input type="checkbox" id="logy" checked><span></span>对数纵轴</label></div>
+  </div>
+  <div id="actls" hidden class="toolbar"><span>点击曲线选定年龄，拖动可放大区间</span><button id="toSed" class="text">查看该年龄光谱</button></div>
+ </section>
+ <div class="stats" id="stats"></div>
+ </div>
+ <section class="panel tablewrap" id="tablewrap" hidden>
+ <div class="sectionhead"><h2><i data-i="layers"></i>星族对比</h2><button class="text small" id="clear">清空对比</button></div>
+ <div class="scroll"><table id="detail"></table></div>
+ </section>
+ <div id="warn" role="status" hidden></div>
+ <section class="reading panel" aria-label="读图指南">
+  <div class="readHead"><h2><i data-i="book"></i>读图指南</h2><p>展开条目查看解释和当前参数对应的数值。</p></div>
+  <div class="readgrid">
+   <details open><summary>怎样读这张光谱？</summary><div id="how"></div></details>
+   <details><summary>紫外亮度和电离辐射有何区别？</summary><div id="photons"></div></details>
+   <details><summary>为什么要固定质量和金属丰度？</summary><div id="physics"></div></details>
+   <details><summary>怎样对照高红移观测？</summary><div id="observing"></div></details>
+  </div>
+ </section>
+ <footer><span id="foot"></span><span id="hint"><i data-i="pointer"></i>悬停读取数值，拖动放大区间</span></footer>
+</main>
+<div role="tooltip" id="paramTip" hidden></div>
+<div role="status" id="toast" hidden></div>
+<dialog id="guide"><div class="dialoghead"><h2>模型说明</h2><button class="square" id="close" aria-label="关闭"><i data-i="x"></i></button></div>
+<div class="guidebody">
+<h3>如何读取这张图</h3><p>代码仓库　<a href="https://github.com/liupeiai/SPS" target="_blank" rel="noopener noreferrer">liupeiai/SPS</a>。所有光谱计算和导出均在本地浏览器中完成。</p>
+<p>页面使用预计算的恒星光谱。选择星族参数后，按年龄插值，再乘以形成时的恒星总质量。点击「添加到对比」可保留当前曲线，继续调整参数。最多同时保留三组对照。</p>
+<div class="guideblock">想比较年龄的影响？先固定 10 Myr 的光谱，再把年龄改成 100 Myr，观察 912 Å 短波侧与 1500 Å 附近的亮度变化。可点击下方任意指标，查看它随星族年龄的变化。</div>
+<h3>模型与适用范围</h3>
+<p><b>BC03 · 单星</b>　采用 <a href="https://bagpipes.readthedocs.io/en/latest/extra_models.html" target="_blank" rel="noopener">BAGPIPES</a> 1.5.1 的 BC03 2016 更新版 MILES 网格，Kroupa IMF。Z 对应原表的 0.005、0.02、0.2、0.4、1、2.5、5 倍太阳丰度，按 Z☉ = 0.02 换算。数据文件为 bc03_miles_stellar_grids.fits。</p>
+<p><b>BPASS · 双星</b>　来自 <a href="https://heloises.github.io/hoki/Spectra.html" target="_blank" rel="noopener">hoki 1.7.1</a> 的 spectra-bin-imf135_300.z002 / z008 样例网格。最高初始质量为 300 M☉，原始星族质量为 10⁶ M☉。只提供 Z = 0.002 和 0.008。</p>
+<p>两套模型的初始质量函数、演化轨迹和光谱库均有差异。即使选用共同的 Z = 0.008，也无法把全部差异归因于双星。本页使用 BC03 和 BPASS。所有网格均有金属，不适用于 Z = 0 的第一代恒星，未模拟超新星反馈、星云、尘埃或星系际介质吸收。</p>
+<h3>成星历史与参数</h3>
+<p><b>瞬时星暴</b>　所有恒星在同一时刻形成。<b>持续成星</b>　在所选时间内以恒定速率形成给定总质量的恒星，对 0 至 t 的单龄星族光谱按时间平均。金属丰度恒定，IMF 充分抽样。小星团的实际光谱可能受随机抽样显著影响。</p>
+<p>初始质量输入 log₁₀(M / M☉)，例如 6 代表 100 万个太阳质量。Z 是金属质量分数，滑条各档对应原始网格，不在不同 Z 间插值。光度随 log 年龄分段线性插值。BC03 首个年龄区间对时间线性插值，BPASS 在 1 Myr 之前沿用首帧近似。</p>
+<p><b>波长红移</b>　所有对比曲线共享同一个 z。仅将横坐标变为 λ<sub>obs</sub> = (1+z) λ<sub>rest</sub>，纵轴仍为静止系本征光度，不包含距离衰减。星族年龄只在设定 z &gt; 0 时进行宇宙年龄提示，采用平直 ΛCDM，H₀ = 70 km s⁻¹ Mpc⁻¹，Ωₘ = 0.3，忽略辐射。</p>
+<h3>光谱和派生量</h3>
+<p>纵轴 λLλ 表示每单位自然对数波长的光度，Lλ 和 Lν 分别为每单位波长和频率的光度。对数纵轴的数值以 10 为底。导出光谱时三种光度同时保留，CSV 中的 series 为 0 时表示当前星族，其余行按图例顺序编号。</p>
+<p>显示与导出的静止波长范围为 200–25,000 Å。将原始网格分段线性积分到约 2500 个对数波长箱，使用箱内平均 Lλ 和几何中心波长。两模型统一采用 L☉ = 3.828 × 10³³ erg s⁻¹。仅供宽带趋势分析，不适合窄线测量。对数纵轴不显示零值。</p>
+<ul>
+<li><b>M<sub>UV</sub></b>　取 1450–1550 Å 窗口内 Lν 按波长的均值，按 10 pc 换算 AB 绝对星等。</li>
+<li><b>Q(H)</b>　在原始波长网格上对 Lλ λ / (hc) 从最短波长积分到 912 Å，得到每秒氢电离光子数。He I、He II 的阈值取 504、228 Å。数值为本征产生率，未乘逃逸率。</li>
+<li><b>ξ<sub>ion</sub></b>　Q(H) 除以上述平均 Lν，按 Hz erg⁻¹ 取十进对数。</li>
+<li><b>β<sub>UV</sub></b>　在 1268–2580 Å 的十个紫外连续谱窗口内，对窗口平均光度按 log Lλ = β log λ + C 做等权拟合。老年星族紫外辐射微弱，斜率仅作参考。</li>
+</ul>
+<p>总览显示静止系 500–25,000 Å，可切换「电离紫外」查看 200–912 Å。彩带按照静止波长示意不同波段。谱线标记仅表示参考波长。下方小图为同一模型在 1 Myr 至 13.8 Gyr 的演化，亮点表示当前年龄。演化图显示模型年龄节点与当前选点，下载的光谱 CSV 包含完整波段及全部对比曲线。</p>
+<h3>参考文献</h3>
+<p><a href="https://doi.org/10.1046/j.1365-8711.2003.06897.x" target="_blank" rel="noopener">Bruzual &amp; Charlot 2003</a> · <a href="https://arxiv.org/abs/1712.04452" target="_blank" rel="noopener">Carnall et al. 2018</a> · <a href="https://doi.org/10.1093/mnras/sty1353" target="_blank" rel="noopener">Stanway &amp; Eldridge 2018</a> · <a href="https://doi.org/10.1086/174346" target="_blank" rel="noopener">Calzetti et al. 1994</a></p>
+</div></dialog>
+<script src="data/grid.js"></script><script src="science.js"></script><script src="app.js"></script><script src="learn.js"></script>
+</body></html>

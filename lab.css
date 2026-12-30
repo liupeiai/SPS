@@ -1,0 +1,35 @@
+main.wrap{padding-top:18px;--gap:18px}
+.intro,.reading,.context{grid-column:1/-1}
+.intro{isolation:isolate;position:relative;overflow:hidden;display:flex;gap:14px;align-items:center;justify-content:space-between;padding:17px 24px 18px;border:1px solid #28435d;background:#101f37;border-radius:15px}
+#cosmos{position:absolute;z-index:-2;inset:0;width:100%;height:100%;pointer-events:none}
+.intro:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(95deg,#0d2139ef 3%,#0e2136ca 32%,#0e263922 56%,#10192b88 75%,#10192bbd)}
+.introText h1{font-size:clamp(1.38rem,1.85vw,1.78rem);font-weight:650;letter-spacing:1px;color:#f1f8ff}
+.introText p{font-size:.94rem;line-height:1.55;color:#c4d6e8;margin-top:5px;text-wrap:pretty}
+.quick{flex:none}.quickTitle,.quickBtns,.charttitle,.readHead{display:flex;align-items:center;gap:9px}
+.quickTitle{color:#bbd5e9;font-size:.86rem;margin:0 0 8px}.quickTitle i,.readHead i{color:var(--cyan)}.quickTitle i svg{width:16px;height:16px}
+.quickBtns button,#restore{font-size:.875rem;background:#0e2037de;color:#e1efff;border:1px solid #42617d;border-radius:8px;min-height:34px;padding:6px 14px;transition:.2s}
+.quickBtns button:is(:hover,.running){color:#86f4ff;background:#143e53;border-color:#54c6dc}#restore{background:#19314a;color:#afd1e3}#demoStatus{margin-left:auto;font-size:.8rem;color:#81e4f5}
+.context,#warn{display:flex;gap:10px;align-items:baseline;font-size:.91rem;padding:11px 16px;border-radius:10px;line-height:1.65}
+.context{color:#c2deec;background:#10263a;border:1px solid #24475e}.context strong{color:#65dfef;white-space:nowrap}#warn{background:#2b251f;border:1px solid #70532d}
+.charttitle{gap:12px}.charttitle h2{font-size:1.26rem}#frameTag{border-radius:5px;background:#173142;color:#85dce8;border:1px solid #29485a;padding:3px 7px;font-size:.77rem}
+.ask{display:inline-flex;background:transparent;color:#8298b4;box-shadow:inset 0 0 0 1px #536988;font-size:.74rem;width:16px;height:16px;border-radius:50%;font-family:Arial,sans-serif;flex:none;cursor:help}
+.ask:hover,.ask[aria-expanded=true]{color:#6be1f3;box-shadow:inset 0 0 0 1px #6be1f3}
+.qLabel{display:flex;align-items:center;gap:8px}
+#paramTip{max-width:min(292px,92vw);background:#192e45;border:1px solid #416482;box-shadow:0 8px 28px #05091399;position:fixed;z-index:24;color:#e3edf7;padding:11px 14px;font-size:.9rem;line-height:1.67;border-radius:9px;pointer-events:none}
+.reading{display:grid;grid-template-columns:clamp(235px,23vw,330px) 1fr;padding:23px 25px;gap:14px}
+.readHead{flex-direction:column;align-items:flex-start;margin:3px 16px 0 0}.readHead p,.readgrid details div{font-size:.9rem;line-height:1.72;color:#afc1d8}
+.readgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;align-items:start}
+.readgrid details{padding:0 13px;border-radius:8px;border:1px solid #263a51;background:#0c1626;min-width:0}
+.readgrid summary{font-size:.936rem;display:flex;list-style:none;justify-content:space-between;align-items:center;cursor:pointer;min-height:43px;color:#d3e3f1;gap:12px;line-height:1.6;padding:7px 0}
+summary::-webkit-details-marker{display:none}
+.readgrid summary:after{content:'+';font-size:1.15rem;font-weight:400;color:#87c9e1}.readgrid details[open] summary:after{content:'−'}.readgrid details[open] summary{color:#6cdcea}
+.readgrid details div{margin-bottom:13px}.readgrid strong{font-weight:500;color:#a4edff}
+.readgrid details[open]{background:#102238;border-color:#26455c}.stathead:after{display:none}
+@media(min-width:1101px){.plotpanel{min-height:clamp(453px,54vh,735px)}.form{gap:clamp(13px,1.72vh,23px);padding:16px 0}.controlfoot{padding:15px 0 17px}.stat{padding-top:15px}.stat canvas{height:41px}.sectionhead{min-height:56px}.modelbox{height:66px}.plot{min-height:245px}}
+@media(max-height:870px) and (min-width:1101px){.nav{height:61px}main.wrap{--gap:13px;padding-top:12px}.intro{padding:11px 20px}.introText h1{font-size:1.35rem}.form{gap:10px;padding:11px 0}.stat canvas{height:34px}.stat{padding-top:12px}.sectionhead{min-height:47px}.modelbox{height:55px}.controlfoot{padding:12px 0}.plotpanel{min-height:420px}.quickTitle{margin-bottom:5px}.switch{margin-top:6px}.statnum{margin-top:6px}}
+@media(max-width:1160px){.introText p{max-width:28em}.quickBtns button,#restore{padding:6px 10px}.qLabel{gap:5px}.stathead:after{display:none}.reading{grid-template-columns:1fr}.readHead{flex-direction:row;align-items:center;gap:20px}.readHead h2{flex:none}}
+@media(max-width:1000px){.quickBtns{gap:5px;flex-wrap:wrap}.quick{max-width:345px}.quickBtns button,#restore{font-size:.82rem;padding:5px 9px}.intro{padding:14px}.readgrid{gap:9px}}
+@media(max-width:800px){main.wrap{--gap:13px;padding-top:13px}.qLabel{gap:6px}.introText p{font-size:.88rem}.quick{flex-shrink:1}.ask{width:15px;height:15px}.charttitle h2{font-size:1.1rem}.reading{padding:17px}.context{display:block}.context strong{margin-right:8px}.nav{gap:7px}.stathead:after{display:none}}
+@media(max-width:700px){.intro{align-items:stretch;flex-direction:column;gap:11px}.quick{max-width:none}.quickTitle{display:none}.quickBtns{gap:7px}.introText p{max-width:32em;font-size:.87rem}.introText h1{font-size:1.25rem}.readgrid{grid-template-columns:1fr}.readHead{align-items:flex-start;flex-direction:column;gap:5px}.intro:after{background:linear-gradient(95deg,#0d2139e8,#0f213681 74%,#10192b44)}}
+@media(max-width:565px){.charttitle{gap:6px}#frameTag{font-size:.72rem;padding:2px 4px}.fieldSet label{font-size:.82rem}.qLabel{gap:4px}.stathead:after{display:none}.ask{font-size:.66rem;width:14px;height:14px}.controls .fieldset:nth-child(3) #ageN{width:45px}.charttitle h2{font-size:1.02rem}.fieldset .val #massN{width:43px}.introText p{line-height:1.45}.quickBtns button,#restore{flex:1;font-size:.78rem;padding:6px 5px}.qLabel label{white-space:nowrap}.reading{padding:14px}.readgrid summary{font-size:.9rem}.form{column-gap:13px}#warn,.context{font-size:.85rem}.intro{padding:13px}}
+@media(max-width:425px){.fieldset:not(.full) .between:first-child{align-items:stretch;flex-direction:column;gap:5px}.form .fieldset .val{justify-content:space-between}.fieldset .val input,.controls .fieldset:nth-child(3) #ageN,.fieldset .val #massN,.fieldset .val #redN{flex:1;text-align:left;width:1px;padding:0 9px}.sel select{width:100%;text-align:left;padding-left:9px}.val span{padding-right:4px}.quickBtns{gap:3px}#frameTag{display:none}.quickBtns button,#restore{padding:3px;min-height:31px}.ticks{font-size:.73rem}.form{gap:10px}.statnum{font-size:1.26rem}}
