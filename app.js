@@ -29,10 +29,13 @@ const MET=[
  ['1500 Å 比光度','log₁₀ Lν','erg s⁻¹ Hz⁻¹','sun','log₁₀ Lν [erg s⁻¹ Hz⁻¹]','log10_Lnu_1500_erg_s-1_Hz-1']
 ];
 const initial={id:'b2',age:10,mass:6,sf:'s'},s={...initial};
-const openPair=new URLSearchParams(location.search).get('compare')==='bpass';
+const params=new URLSearchParams(location.search);
+const openPair=params.get('compare')==='bpass';
 if(openPair)s.id='p1';
 let z=0,view='sed',pinned=[],active=null,zoom=null,band='all',metric=0,mode='e',geom,hover=null,drag=null,token=0,timer,busy=true;
 let linked=false,ratioData=null,ratioLimits=null;
+const spectrumLimits=new Map();
+function spectrumKey(){return mode+($('logy').checked?'-log':'-linear')}
 const ratioColor='#ffbe75';
 function bandLimits(list,key){
  const min=Math.min(...list.map(o=>o.wave[0])),max=Math.max(...list.map(o=>o.wave.at(-1)));
@@ -91,7 +94,8 @@ function updateForm(){
  $('age').setAttribute('aria-valuetext',atAge(s.age));$('zi').setAttribute('aria-valuetext',String(metalOf(s)));
  selectButtons('sf',s.sf);selectButtons('band',band);selectButtons('tab',view);
  $('yaxis').value=mode;$('metric').value=metric;$('plotTitle').textContent=view==='sed'?'光谱能量分布':'星族演化';
- $('mwrap').hidden=$('actls').hidden=view==='sed';$('ywrap').hidden=$('ctls').hidden=view!=='sed';
+ $('mwrap').hidden=$('actls').hidden=view==='sed';$('ywrap').hidden=$('ctls').hidden=$('spectrumRange').hidden=view!=='sed';
+ if(view==='sed')syncSpectrumRange()
 }
 $('metric').innerHTML=MET.map((it,i)=>'<option value="'+i+'">'+it[0]+'</option>').join('');
 $('stats').innerHTML=MET.slice(0,4).map(([label,notation,unit,ic],i)=>'<button class="stat" title="查看'+label+'随年龄的演化" data-stat="'+i+'" style="--accent:'+PALETTE[i]+'"><span class="stathead"><i>'+icon(ic)+'</i>'+label+'</span><span class="statnum"><span id="num'+i+'">—</span><span class="statunit">'+unit+'</span></span><span class="notation">'+notation+'</span><canvas id="mini'+i+'" aria-hidden="true"></canvas></button>').join('');
@@ -189,8 +193,36 @@ $('retry').onclick=refresh;
 function switchView(v,i=metric){view=v;metric=i;zoom=null;updateForm();render()}
 $('metric').onchange=e=>switchView('age',+e.target.value);
 $('toSed').onclick=()=>switchView('sed');
-$('yaxis').onchange=e=>{mode=e.target.value;draw();window.updateReading?.()};
-$('lines').onchange=$('logy').onchange=()=>draw();
+$('yaxis').onchange=e=>{mode=e.target.value;syncSpectrumRange();draw();window.updateReading?.()};
+$('lines').onchange=()=>draw();
+$('logy').onchange=()=>{syncSpectrumRange();draw()};
+function syncSpectrumRange(force=false){
+ const key=spectrumKey(),form=$('spectrumRange');
+ if(!force&&key===form.dataset.axis)return;
+ form.dataset.axis=key;
+ const limits=spectrumLimits.get(key),logy=$('logy').checked;
+ const example={e:[39,42],l:[35,39],n:[25,29]}[mode];
+ const quantity=(logy?'log₁₀ ':'')+{e:'λLλ',l:'Lλ',n:'Lν'}[mode];
+ const hint=logy?example.join(' – '):example.map(x=>'1e'+x).join(' – ');
+ $('spectrumMin').value=limits?.[0]??'';
+ $('spectrumMax').value=limits?.[1]??'';
+ $('spectrumAuto').setAttribute('aria-pressed',String(!limits));
+ $('spectrumStatus').textContent=quantity+' · '+(limits?'已固定在 '+limits.join(' – '):'例如 '+hint)
+}
+function setSpectrumLimits(limits){
+ if(limits)spectrumLimits.set(spectrumKey(),limits);
+ else spectrumLimits.delete(spectrumKey());
+ syncSpectrumRange(true);
+ hover=drag=null;draw()
+}
+$('spectrumRange').onsubmit=e=>{
+ e.preventDefault();
+ const limits=[$('spectrumMin').valueAsNumber,$('spectrumMax').valueAsNumber];
+ const error=spectrumRangeError(limits,$('logy').checked);
+ if(error){notify(error);return}
+ setSpectrumLimits(limits)
+};
+$('spectrumAuto').onclick=()=>setSpectrumLimits(null);
 function setRatioLimits(limits){
  ratioLimits=limits;
  $('ratioMin').value=limits?.[0]??'';
@@ -216,11 +248,18 @@ $('ratioScale').onchange=e=>{
  hover=null;draw()
 };
 $('reset').addEventListener('click',()=>{
+ spectrumLimits.clear();delete $('spectrumRange').dataset.axis;
  $('ratioScale').value=$('ratioScale').dataset.previous='auto';setRatioLimits(null)
 },true);
-const ratioParams=new URLSearchParams(location.search);
-const initialLimits=['rmin','rmax'].map(key=>ratioParams.get(key)?.trim()?Number(ratioParams.get(key)):NaN);
+function readBounds(prefix){
+ return ['min','max'].map(end=>{
+  const raw=params.get(prefix+end)?.trim();
+  return raw?Number(raw):NaN
+ })
+}
+const initialLimits=readBounds('r'),initialSpectrum=readBounds('y');
 setRatioLimits(openPair&&!ratioRangeError(initialLimits,'auto')?initialLimits:null);
+if(!spectrumRangeError(initialSpectrum,true))spectrumLimits.set('e-log',initialSpectrum);
 $('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').close();
 $('guide').onclick=e=>{if(e.target===$('guide')&&(e.clientX<$('guide').getBoundingClientRect().left||e.clientX>$('guide').getBoundingClientRect().right))$('guide').close()};
 function full(){const f=document.body.classList.toggle('fullscreen');$('expand').innerHTML='<i>'+icon(f?'shrink':'expand')+'</i>';$('expand').title=f?'退出放大':'放大图表';$('expand').setAttribute('aria-label',$('expand').title);hover=null}
@@ -315,6 +354,32 @@ function xTicks(a,b,num,logx){
  return vals
 }
 function yunit(){return mode==='l'?'Lλ  (erg s⁻¹ Å⁻¹)':mode==='n'?'Lν  (erg s⁻¹ Hz⁻¹)':'λLλ  (erg s⁻¹)'}
+function spectrumRangeError([low,high],logy){
+ const span=high-low;
+ if(!Number.isFinite(span)||span<=0)return '请输入有效的光谱范围，上限须大于下限。';
+ if(!logy&&low<0)return '线性光谱纵轴的下限不能为负。';
+ if(span<Math.max(Number.MIN_VALUE*100,Math.max(Math.abs(low),Math.abs(high))*1e-12))
+  return '上下限过于接近，请增大光谱范围。';
+ return ''
+}
+// Log inputs are the displayed log10 coordinates. Linear inputs are full cgs values.
+function fixedSpectrumAxis([low,high],logy,height){
+ const span=high-low,step=tickStep(span,clamp(Math.round(height/47),3,9));
+ const fraction=v=>((logy?(v>0?log(v):NaN):v)-low)/span;
+ const ticks=[low,high],first=Math.ceil(low/step);
+ for(let i=0;i<16&&Number.isFinite(first);i++){
+  const tick=(first+i)*step;
+  if(tick>=high)break;
+  if(Math.min(tick-low,high-tick)/span*height>=19)ticks.push(tick)
+ }
+ const labels=ticks.map(t=>{
+  const value=Number(t.toPrecision(12));
+  const text=Math.abs(value)>=1e5||value!==0&&Math.abs(value)<1e-3?
+   value.toExponential().replace('e+','e'):String(value);
+  return [(t-low)/span,text]
+ });
+ return {fraction,labels}
+}
 function ratioRangeError([low,high],scale){
  if(!Number.isFinite(low)||!Number.isFinite(high)||low<0||low>=high)
   return '请输入非负的光度比范围，上限须大于下限。';
@@ -402,17 +467,29 @@ function drawRatio(c,label,layout,data,hi){
  c.setLineDash([]);
  line(c,left,top,left,bottom,'#394962');line(c,left,bottom,right,bottom,'#394962');
  c.save();c.beginPath();c.rect(left,top,width,height);c.clip();
- const path=new Path2D(),fill=new Path2D();
+ const {path,fill}=clippedPaths(c,layout,data.wave,i=>axis.fraction(data.values[i]),one,ratioColor);
+ c.fillStyle='#ffbe751b';c.fill(fill);
+ c.lineJoin='round';c.lineCap='round';c.strokeStyle=ratioColor;c.lineWidth=1.65;c.stroke(path);
+ c.restore();
+ if(ratioLimits&&!axis.inside){
+  const msg=axis.above&&axis.below?'范围内无采样点':axis.above?'全部高于上限':'全部低于下限';
+  label(msg+'，可恢复自动范围',(left+right)/2,top+height/2,'#d8e5f5','center',size,500,width-12);
+ }
+ return y
+}
+// Draw only the visible segments, keeping the true values available for the cursor and CSV.
+function clippedPaths(c,{a,b,left,right,top,bottom,xx},wave,fractionAt,baseline,color){
+ const path=new Path2D(),fill=new Path2D(),height=bottom-top;
  let start=null,end=null,firstY;
  function append(x,v){
-  if(start===null){start=x;firstY=v;path.moveTo(x,v);fill.moveTo(x,one)}
+  if(start===null){start=x;firstY=v;path.moveTo(x,v);fill.moveTo(x,baseline)}
   else path.lineTo(x,v);
   fill.lineTo(x,v);end=x
  }
  function finish(){
   if(start===null)return;
-  fill.lineTo(end,one);fill.closePath();
-  if(start===end)dot(c,start,firstY,2,ratioColor);
+  fill.lineTo(end,baseline);fill.closePath();
+  if(start===end)dot(c,start,firstY,2,color);
   start=null
  }
  // Clip in chart coordinates before drawing. EUV values can be 10^35 times
@@ -424,14 +501,14 @@ function drawRatio(c,label,layout,data,hi){
   if(x-lastMarker>=10){
    const edge=dir>0?top:bottom;
    c.beginPath();c.moveTo(x,edge);c.lineTo(x-4,edge+dir*6);c.lineTo(x+4,edge+dir*6);
-   c.closePath();c.fillStyle=ratioColor;c.fill();lastMarker=x
+   c.closePath();c.fillStyle=color;c.fill();lastMarker=x
   }
   run=null
  }
- for(let i=0;i<data.wave.length;i++){
-  const wavelength=data.wave[i];
+ for(let i=0;i<wave.length;i++){
+  const wavelength=wave[i];
   if(wavelength<a||wavelength>b)continue;
-  const f=axis.fraction(data.values[i]);
+  const f=fractionAt(i);
   if(Number.isNaN(f)){finish();markRun();prev=null;continue}
   const x=xx(wavelength),side=f>1?1:f<0?-1:0;
   if(prev&&prev.side!==side){
@@ -448,14 +525,7 @@ function drawRatio(c,label,layout,data,hi){
   prev={x,f,side}
  }
  finish();markRun();
- c.fillStyle='#ffbe751b';c.fill(fill);
- c.lineJoin='round';c.lineCap='round';c.strokeStyle=ratioColor;c.lineWidth=1.65;c.stroke(path);
- c.restore();
- if(ratioLimits&&!axis.inside){
-  const msg=axis.above&&axis.below?'范围内无采样点':axis.above?'全部高于上限':'全部低于下限';
-  label(msg+'，可恢复自动范围',(left+right)/2,top+height/2,'#d8e5f5','center',size,500,width-12);
- }
- return y
+ return {path,fill}
 }
 function inPlot(g,p){
  return p.x>=g.left&&p.x<=g.right&&((p.y>=g.top&&p.y<=g.bottom)||
@@ -485,6 +555,8 @@ function draw(hi=false){
  const inv=x=>logx?a*(b/a)**((x-left)/ww):a+(b-a)*(x-left)/ww;
  const pts=list.map(o=>age?series(o).map(p=>[p.t,p.m[metric]]):o.wave.map((v,k)=>[v,spectralValue(v,o.flux[k],mode)]));
  const trans=y=>logy?(y>0?log(y):NaN):y;
+ const bounds=age?null:spectrumLimits.get(spectrumKey());
+ const fixed=bounds?fixedSpectrumAxis(bounds,logy,hh):null;
  let lo=Infinity,hiY=-Infinity;
  for(const curve of pts)for(let j=0;j<curve.length;j++){
   let [x,v]=curve[j];if(x<a||x>b)continue;
@@ -492,17 +564,25 @@ function draw(hi=false){
   lo=Math.min(lo,y);hiY=Math.max(hiY,y)
  }
  const noLight=!isFinite(lo)||!isFinite(hiY);
- if(noLight&&!ratioData){geom=null;$('tip').hidden=true;
+ if(noLight&&!ratioData&&!fixed){geom=null;$('tip').hidden=true;
   c.textAlign='center';c.fillStyle='#a8bcd5';c.font='14px sans-serif';c.fillText('该波段无有效数值，请切换显示范围或坐标轴',w/2,h/2);$('undo').hidden=!zoom;return
  }
- if(noLight){lo=0;hiY=1}
- let div=1;
- if(!logy&&!age){div=10**Math.floor(log(hiY||1));lo=0;hiY/=div}
- if(hiY===lo){lo-=.05;hiY+=.05}
- const step=tickStep(hiY-lo,clamp(Math.round(hh/47),3,9));
- const y0=(!age&&!logy)?0:lo-(hiY-lo)*.083,y1=hiY+(hiY-lo)*.145;
- const yy=y=>bottom-hh*(y-y0)/(y1-y0);
- const py=v=>yy(trans(v)/div);
+ const outside=fixed&&!noLight&&(hiY<bounds[0]||lo>bounds[1]);
+ let div=1,py,yTicks=[];
+ if(fixed){
+  py=v=>bottom-hh*fixed.fraction(v);
+  yTicks=fixed.labels.map(([f,txt])=>[bottom-hh*f,txt])
+ }else{
+  if(noLight){lo=0;hiY=1}
+  if(!logy&&!age){div=10**Math.floor(log(hiY||1));lo=0;hiY/=div}
+  if(hiY===lo){lo-=.05;hiY+=.05}
+  const step=tickStep(hiY-lo,clamp(Math.round(hh/47),3,9));
+  const y0=(!age&&!logy)?0:lo-(hiY-lo)*.083,y1=hiY+(hiY-lo)*.145;
+  const yy=y=>bottom-hh*(y-y0)/(y1-y0);
+  py=v=>yy(trans(v)/div);
+  for(let t=Math.ceil(y0/step)*step;!noLight&&t<y1&&yTicks.length<20;t+=step)
+   yTicks.push([yy(t),labelNumber(t,5)])
+ }
  geom={left,right,top,bottom,ratioTop,axisBottom,inv,xx,py,pts,a,b};
  const label=(val,x,y,col='#97aac3',align='center',size=small?11.5:13,weight=400,maxWidth=w)=>{
   c.fillStyle=col;c.font=weight+' '+size+'px "Segoe UI",Arial,"Microsoft YaHei","DejaVu Sans","Noto Sans CJK SC",sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillText(val,x,y,Math.max(1,maxWidth))
@@ -510,13 +590,9 @@ function draw(hi=false){
  const frame=z>0?'观测波长':'静止系波长',factor=age?1:1+z;
  const ycaption=age?MET[metric][4]:(logy?'log₁₀ '+yunit():yunit())+(div!==1?'   × 10'+sup(Math.round(log(div))):'')+(z?' · 本征':'');
  label(ycaption,left-2,15,'#b3c4da','left',small?12:14);
- let n=0;
- if(noLight)label('该波段无正光度，请切换线性纵轴',(left+right)/2,top+hh/2);
- for(let t=Math.ceil(y0/step)*step;!noLight&&t<y1&&n<20;t+=step,n++){
-  const y=yy(t);
+ for(const [y,txt] of yTicks){
   line(c,left,y,right,y,'#273449',.85);
-  const txt=labelNumber(t,5);
-  label(txt,left-9,y,'#9dafc7','right',small?11:13)
+  label(txt,left-9,y,'#9dafc7','right',small?11:13,400,left-11)
  }
  const ticks=xTicks(a*factor,b*factor,Math.max(3,Math.floor(ww/(small?60:83))),logx);
  const grid=[],markers=[];
@@ -556,17 +632,26 @@ function draw(hi=false){
  }
  const indexes=list.map((_,i)=>i).reverse();
  for(const i of indexes){
-  const curve=pts[i],col=list[i].color,path=new Path2D();
-  let first=null,end=null,gap=true;
-  for(const [x,v] of curve){
-   const xp=xx(x),yp=py(v);
-   if(!isFinite(yp)){gap=true;continue}
-   if(gap){path.moveTo(xp,yp);if(first===null)first=xp;gap=false}else path.lineTo(xp,yp);
-   end=xp
+  const curve=pts[i],col=list[i].color;
+  let path,fillPath;
+  if(fixed){
+   const clipped=clippedPaths(c,geom,list[i].wave,j=>fixed.fraction(curve[j][1]),bottom,col);
+   path=clipped.path;fillPath=clipped.fill
+  }else{
+   path=new Path2D();
+   let first=null,end=null,gap=true;
+   for(const [x,v] of curve){
+    const xp=xx(x),yp=py(v);
+    if(!isFinite(yp)){gap=true;continue}
+    if(gap){path.moveTo(xp,yp);if(first===null)first=xp;gap=false}else path.lineTo(xp,yp);
+    end=xp
+   }
+   if(first===null)continue;
+   if(!i){
+    fillPath=new Path2D(path);fillPath.lineTo(end,bottom);fillPath.lineTo(first,bottom);fillPath.closePath()
+   }
   }
-  if(first===null)continue;
   if(!i){
-   const fillPath=new Path2D(path);fillPath.lineTo(end,bottom);fillPath.lineTo(first,bottom);fillPath.closePath();
    const bg=c.createLinearGradient(0,top,0,bottom);
    bg.addColorStop(0,'#37d6f83b');bg.addColorStop(.66,'#229ed720');bg.addColorStop(1,'#2283d305');
    c.fillStyle=bg;c.fill(fillPath)
@@ -577,6 +662,10 @@ function draw(hi=false){
   if(age){const x=xx(list[i].age),y=py(list[i].m[metric]);if(isFinite(y)){dot(c,x,y,7,col+'44');dot(c,x,y,4,col);dot(c,x,y,2,'#fff')}}
  }
  c.restore();
+ if(noLight||outside){
+  const msg=noLight?'该波段无正光度，请切换线性纵轴':'光谱超出纵轴范围，请调整上下限或选择自动范围';
+  label(msg,(left+right)/2,top+hh/2,'#d8e5f5','center',small?11:13,500,ww-12)
+ }
  const ratioY=ratioData&&drawRatio(c,label,{a,b,left,right,top:ratioTop,bottom:axisBottom,xx,grid,markers,small},ratioData,hi);
  if(drag&&hover&&Math.abs(drag.x-hover.x)>4){
   const dx=clamp(hover.x,left,right)-drag.x;
@@ -606,7 +695,8 @@ function draw(hi=false){
     const inside=value>=o.wave[0]&&value<=o.wave.at(-1);
     const v=age?synth(o,value,false).m[metric]:inside?pts[i][ratioData?index:loc(pts[i])][1]:NaN,yp=py(v);
     if(isFinite(yp)&&yp>=top&&yp<=bottom){dot(c,xp,yp,5,o.color);dot(c,xp,yp,2.5,'#0b1729')}
-    tip+='<div class="tiprow"><b style="color:'+o.color+'">'+(i?'对比 '+i:'当前')+' · '+(o.id[0]==='b'?modelOf(o).library+' ':modelOf(o).qual+' ')+modelOf(o).short+'</b><span>'+(age?fmt(v):inside?v.toExponential(3):'无覆盖')+'</span></div>'
+    const flag=fixed&&yp<top?'▲ ':fixed&&yp>bottom?'▼ ':'';
+    tip+='<div class="tiprow"><b style="color:'+o.color+'">'+(i?'对比 '+i:'当前')+' · '+(o.id[0]==='b'?modelOf(o).library+' ':modelOf(o).qual+' ')+modelOf(o).short+'</b><span>'+flag+(age?fmt(v):inside?v.toExponential(3):'无覆盖')+'</span></div>'
    });
    if(ratioData){
     const ratio=ratioData.values[index],yp=ratioY(ratio);

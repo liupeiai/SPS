@@ -74,22 +74,25 @@ summary::-webkit-details-marker{display:none}
 .plot.with-ratio{min-height:clamp(445px,52vh,570px)}
 #ratioScale{position:absolute;right:21px;transform:translateY(-50%);appearance:auto;width:auto;max-width:110px;height:28px;font-size:.78rem;line-height:1.4;background:#162339;color:#e2e9f5;border:1px solid #354860;border-radius:6px;padding:3px 5px}
 #ratioScale:hover{border-color:#ffbe75}
-#ratioRange,.ratioBounds,.ratioPresets{display:flex;align-items:center;gap:7px}
-#ratioRange{flex-wrap:wrap;gap:8px 14px;margin:3px 0 12px;color:#afbed3;font-size:.8rem}
-.ratioBounds label{color:#ffca8f;white-space:nowrap;margin-right:2px}
-#ratioRange input{width:85px;min-width:0;height:30px;padding:4px 6px;text-align:center;background:#0c1729;color:#f5f7ff;border:1px solid #3c506b;border-radius:6px;appearance:textfield;font-variant-numeric:tabular-nums}
-#ratioRange input::placeholder{color:#93a9c3}
-#ratioRange input::-webkit-inner-spin-button,#ratioRange input::-webkit-outer-spin-button{appearance:none}
-#ratioRange button{height:30px;padding:0 10px;border-radius:6px;border:1px solid #384b65;background:#152338;color:#c6d4e8;font-size:inherit}
-#ratioRange button:hover,#ratioRange input:focus{border-color:#ffbe75}
-#ratioRange button[type=submit],#ratioRange button[aria-pressed=true]{color:#ffd49e;border-color:#825f3f;background:#352a23}
-#ratioStatus{font-size:.77rem;color:#9fb4cd;overflow-wrap:anywhere}
+.axisRange,.axisBounds,.axisPresets{display:flex;align-items:center;gap:7px}
+.axisRange{--axis-text:#ffd49e;--axis-edge:#825f3f;--axis-bg:#352a23;flex-wrap:wrap;gap:8px 14px;margin:3px 0 12px;color:#afbed3;font-size:.8rem}
+.axisBounds label{color:var(--axis-text);white-space:nowrap;min-width:5em;margin-right:2px}
+.axisRange input{width:85px;min-width:0;height:30px;padding:4px 6px;text-align:center;background:#0c1729;color:#f5f7ff;border:1px solid #3c506b;border-radius:6px;appearance:textfield;font-variant-numeric:tabular-nums}
+.axisRange input::placeholder{color:#93a9c3}
+.axisRange input::-webkit-inner-spin-button,.axisRange input::-webkit-outer-spin-button{appearance:none}
+.axisRange button{height:30px;padding:0 10px;border-radius:6px;border:1px solid #384b65;background:#152338;color:#c6d4e8;font-size:inherit}
+.axisRange button:hover,.axisRange input:focus{border-color:var(--axis-text)}
+.axisRange button[type=submit],.axisRange button[aria-pressed=true]{color:var(--axis-text);border-color:var(--axis-edge);background:var(--axis-bg)}
+.axisRange output{font-size:.77rem;color:#9fb4cd;overflow-wrap:anywhere}
+#spectrumRange{--axis-text:#8eeafa;--axis-edge:#346278;--axis-bg:#183449}
+.axisRange:has(+.axisRange:not([hidden])){margin-bottom:6px}
+.axisRange button[type=button][aria-pressed=true]{box-shadow:inset 0 -2px var(--axis-edge)}
 @media(max-width:700px){
- #ratioRange{font-size:.76rem;gap:7px 10px}
- .ratioBounds{flex:1 1 100%;gap:5px}
- #ratioRange input{flex:1 1 60px;width:60px;padding:4px}
- #ratioRange button{padding:0 8px}
- #ratioStatus{flex:1;min-width:92px}
+ .axisRange{font-size:.76rem;gap:7px 10px}
+ .axisBounds{flex:1 1 100%;gap:5px}
+ .axisRange input{flex:1 1 60px;width:60px;padding:4px}
+ .axisRange button{padding:0 8px}
+ .axisRange output{flex:1;min-width:92px}
 }
 .fullscreen .plotpanel{overflow-y:auto}
 .fullscreen .plot.with-ratio{min-height:352px}

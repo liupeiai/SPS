@@ -5,7 +5,7 @@
 <title>SPS Lab · 星族合成实验室 | liupeiai</title>
 <meta name="description" content="使用 BC03 和 BPASS v2.2.1 探索全波段光谱，按相同 IMF、年龄和金属丰度同步比较单星与双星星族。支持 IMF 对比、年龄演化及 CSV 和 PNG 导出。">
 <link rel="stylesheet" href="style.css?v=bp221wide2">
-<link rel="stylesheet" href="lab.css?v=ratioRange1">
+<link rel="stylesheet" href="lab.css?v=sedRange1">
 <link rel="icon" href="logo.svg">
 </head>
 <body>
@@ -93,17 +93,28 @@
     <div id="tip" hidden></div><button id="undo" hidden>恢复范围</button>
     <div id="pending" hidden><span>正在读取星族网格…</span><button id="retry" hidden>重试</button></div>
   </div>
-  <form id="ratioRange" aria-label="设置光度比纵轴范围" hidden>
-   <div class="ratioBounds">
+  <form id="spectrumRange" class="axisRange" aria-label="设置光谱纵轴范围">
+   <div class="axisBounds">
+    <label for="spectrumMin">光谱范围</label>
+    <input id="spectrumMin" type="number" aria-label="光谱纵轴下限" aria-describedby="spectrumStatus" placeholder="下限" step="any" required>
+    <span>–</span>
+    <input id="spectrumMax" type="number" aria-label="光谱纵轴上限" aria-describedby="spectrumStatus" placeholder="上限" step="any" required>
+    <button type="submit" aria-label="应用光谱纵轴范围">应用</button>
+   </div>
+   <button type="button" id="spectrumAuto" aria-label="光谱自动范围" aria-pressed="true">自动范围</button>
+   <output id="spectrumStatus" for="spectrumMin spectrumMax" aria-live="polite"></output>
+  </form>
+  <form id="ratioRange" class="axisRange" aria-label="设置光度比纵轴范围" hidden>
+   <div class="axisBounds">
     <label for="ratioMin">光度比范围</label>
     <input id="ratioMin" type="number" aria-label="光度比下限" placeholder="下限" step="any" min="0" required>
     <span>–</span>
     <input id="ratioMax" type="number" aria-label="光度比上限" placeholder="上限" step="any" min="0" required>
     <button type="submit" aria-label="应用光度比范围">应用</button>
    </div>
-   <div class="ratioPresets">
+   <div class="axisPresets">
     <button type="button" id="ratioFocus" title="查看光度比接近 1 的波段" aria-pressed="false">0.5–1.5</button>
-    <button type="button" id="ratioAuto" aria-pressed="true">自动范围</button>
+    <button type="button" id="ratioAuto" aria-label="光度比自动范围" aria-pressed="true">自动范围</button>
    </div>
    <output id="ratioStatus" for="ratioMin ratioMax" aria-live="polite"></output>
   </form>
@@ -117,7 +128,7 @@
     <span>Å</span><button type="submit">应用</button><output id="rangeCaption"></output>
    </form>
    <div class="graphopts"><label class="check"><input type="checkbox" id="lines" checked><span></span>谱线标记</label>
-   <label class="check"><input type="checkbox" id="logy" checked><span></span>对数纵轴</label></div>
+   <label class="check"><input type="checkbox" id="logy" checked><span></span>光谱对数纵轴</label></div>
   </div>
   <div id="actls" hidden class="toolbar"><span>点击曲线选定年龄，拖动可放大区间</span><button id="toSed" class="text">查看该年龄光谱</button></div>
  </section>
@@ -164,6 +175,7 @@
 <p>初始质量输入 log₁₀(M / M☉)，例如 6 代表 100 万个太阳质量。Z 是金属质量分数，滑条各档对应原始网格，不在不同 Z 间插值。光度随 log 年龄分段线性插值。BC03 首个年龄区间对时间线性插值，BPASS 在 1 Myr 之前沿用首帧近似。</p>
 <p><b>波长红移</b>　所有对比曲线共享同一个 z。仅将横坐标变为 λ<sub>obs</sub> = (1+z) λ<sub>rest</sub>，纵轴仍为静止系本征光度，不包含距离衰减。星族年龄只在设定 z &gt; 0 时进行宇宙年龄提示，采用平直 ΛCDM，H₀ = 70 km s⁻¹ Mpc⁻¹，Ωₘ = 0.3，忽略辐射。</p>
 <h3>光谱和派生量</h3>
+<p><b>光谱范围</b>　输入上下限后点击「应用」，只有上图纵轴会改变。勾选「光谱对数纵轴」时输入图上标出的 log₁₀ 刻度，例如 39 和 42。线性轴输入完整光度值，例如 1e39 和 1e42。每种光度单位和刻度组合分别保留设置。「自动范围」只恢复所在行的纵轴。▲ 和 ▼ 表示超出显示范围，悬停和 CSV 仍给出实际光度。</p>
 <p>纵轴 λLλ 表示每单位自然对数波长的光度，Lλ 和 Lν 分别为每单位波长和频率的光度。对数纵轴的数值以 10 为底。CSV 记录光谱库、IMF、幂律斜率、演化模式和模型版本。导出光谱时三种光度同时保留，CSV 中的 series 为 0 时表示当前星族，其余行按图例顺序编号。</p>
 <p>「全波段」按原始数据覆盖范围显示，BPASS 为 1–100,000 Å，BC03 MILES 为 5.6–360,000,000 Å，STELIB 与 BaSeL 为 91–360,000,000 Å。切换「常用」可查看 200–25,000 Å，也可输入静止系波长范围。红移只改变横轴显示。导出始终保留每条曲线的全部波长范围。</p>
 <p>200–25,000 Å 采用 2500 个分箱的平均 Lλ 和几何中心波长。两端采用原始采样，BPASS 在 25,000 Å 以上保留边界并另外积分为 400 个波长箱。极短波和长波端可能包含零值、极小值或稀疏采样。对数轴不显示零值，模型范围外不外推。两模型统一采用 L☉ = 3.828 × 10³³ erg s⁻¹。仅供宽带趋势分析，不适合窄线测量。</p>
@@ -177,5 +189,5 @@
 <h3>参考文献</h3>
 <p><a href="https://doi.org/10.1046/j.1365-8711.2003.06897.x" target="_blank" rel="noopener">Bruzual &amp; Charlot 2003</a> · <a href="https://arxiv.org/abs/1712.04452" target="_blank" rel="noopener">Carnall et al. 2018</a> · <a href="https://doi.org/10.1093/mnras/sty1353" target="_blank" rel="noopener">Stanway &amp; Eldridge 2018</a> · <a href="https://doi.org/10.1086/174346" target="_blank" rel="noopener">Calzetti et al. 1994</a></p>
 </div></dialog>
-<script src="data/grid.js?v=bp221wide2"></script><script src="science.js?v=ratio1"></script><script src="app.js?v=ratioRange1"></script><script src="learn.js?v=ratioRange1"></script>
+<script src="data/grid.js?v=bp221wide2"></script><script src="science.js?v=ratio1"></script><script src="app.js?v=sedRange1"></script><script src="learn.js?v=sedRange1"></script>
 </body></html>

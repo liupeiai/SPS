@@ -112,6 +112,29 @@ async function test(){
  near(synth(example).q/synth(pairedBPASS(example)).q,5.48642055);
  const duo=[example,pairedBPASS(example)].map(o=>({...o,...synth(o)}));
  const ratio=ratioSpectrum(duo);
+ // The upper plot accepts tick labels in log mode and full CGS values in linear mode.
+ for(const limits of [[42,39],[39,39],[NaN,1],[0,Infinity],[1,1+Number.EPSILON]]){
+  assert(spectrumRangeError(limits,true));
+ }
+ assert.equal(spectrumRangeError([-3,2],true),'');
+ assert(spectrumRangeError([-3,2],false));
+ assert.equal(spectrumRangeError([0,1e42],false),'');
+ const logAxis=fixedSpectrumAxis([39,42],true,201);
+ assert.equal(logAxis.fraction(1e39),0);
+ assert.equal(logAxis.fraction(1e42),1);
+ near(logAxis.fraction(1e40),1/3);
+ assert(Number.isNaN(logAxis.fraction(0)));
+ assert(logAxis.fraction(1e37)<0&&logAxis.fraction(1e43)>1);
+ assert.deepEqual(logAxis.labels.slice(0,2),[[0,'39'],[1,'42']]);
+ const linearAxis=fixedSpectrumAxis([1e39,5e39],false,201);
+ near(linearAxis.fraction(3e39),.5);
+ assert.deepEqual(linearAxis.labels.slice(0,2),[[0,'1e39'],[1,'5e39']]);
+ for(const [lo,hi,logged] of [[-4,0,true],[40.9,41.1,true],[0,1e40,false],[1e-22,5e-22,false]]){
+  const fixed=fixedSpectrumAxis([lo,hi],logged,140);
+  assert(fixed.labels.every(([y,t])=>y>=0&&y<=1&&Number.isFinite(+t)));
+  assert.equal(new Set(fixed.labels.map(t=>t[1])).size,fixed.labels.length);
+ }
+ console.log('PASS spectrum y limits, tick labels, physical units and logarithmic validation');
  assert.equal(ratioAxis(ratio,1,1e5,'auto',120).logarithmic,true);
  assert.equal(ratioAxis(ratio,3800,7600,'auto',120).logarithmic,false);
  assert.equal(ratioAxis(ratio,1,1e5,'linear',120).logarithmic,false);
@@ -229,6 +252,6 @@ const parts=[app.slice(app.indexOf('function bandLimits('),app.indexOf('function
  app.slice(app.indexOf('function series('),app.indexOf('function spark(')),
  app.slice(app.indexOf('function tickStep('),app.indexOf('function xTicks(')),
  app.slice(app.indexOf('function sup('),app.indexOf('function fmt(')),
- app.slice(app.indexOf('function ratioRangeError('),app.indexOf('function drawRatio(')),
+ app.slice(app.indexOf('function spectrumRangeError('),app.indexOf('function drawRatio(')),
  app.slice(app.indexOf('function exportCSV('),app.indexOf('const ro=new ResizeObserver'))];
 vm.runInNewContext(read('data/grid.js')+'\n'+read('science.js')+'\n'+parts.join('\n')+'\n('+test+')()',ctx).catch(e=>{console.error(e);process.exitCode=1});
