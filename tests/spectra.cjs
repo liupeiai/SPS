@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const read=file=>fs.readFileSync(file,'utf8');
 const ctx={assert,console,fetch:async file=>{
- const bytes=fs.readFileSync(file);
+ const bytes=fs.readFileSync(file.split('?')[0]);
  return {ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)};
 }};
 async function test(){
@@ -11,10 +11,10 @@ async function test(){
  assert.equal(libraries.BPASS.imfs.length,9);
  const seen=new Set();
  for(const [key,m] of Object.entries(Model)){
-  const count=key.startsWith('p')?13:m.imf==='Top-heavy'?6:7;
+  const count=key[0]!=='b'?13:m.imf==='Top-heavy'?6:7;
   assert.equal(m.ids.length,count);
-  assert.equal(m.imfs.length,key[0]==='p'?9:4);
-  if(key[0]==='p'){
+  assert.equal(m.imfs.length,key[0]!=='b'?9:4);
+  if(key[0]!=='b'){
    assert.equal(m.source,'BPASS v2.2.1');
    assert.deepEqual(m.ids.map(id=>sets[id].z),Model.p.ids.map(id=>sets[id].z));
   }
@@ -34,14 +34,25 @@ async function test(){
     const a=synth(s).m,b=synth({...s,mass:7}).m;
     near(b[0],a[0]-2.5);near(b[1],a[1]+1);near(b[2],a[2]);near(b[3],a[3]);
     if(id==='b2'&&sf==='s'){near(a[0],-14.67970735);near(a[1],50.92327319)}
-    if(id==='p0'&&sf==='s')near(a[1],51.48515319);
-    const refs={ps_0:51.77396381,ps_3:51.37364637,ps_12:50.72583535,bt_2:51.12950007,bst_2:50.99603602,blt_2:50.98413329};
+    // BPASS rates use 1 A samples through 912 A inclusive. In particular,
+    // compare both evolution prescriptions at Z=0.008, 10 Myr and 10^6 Msun.
+    if(id==='p0'&&sf==='s')near(a[1],51.48849978);
+    const refs={p1:51.15110986,ss_7:50.28821676,s_7:50.41182076,ps_0:51.77559442,ps_3:51.37698623,ps_12:50.72679528,bt_2:51.12950007,bst_2:50.99603602,blt_2:50.98413329};
     if(sf==='s'&&id in refs)near(a[1],refs[id]);
+    const first=m.library==='BPASS'?1:m.library==='MILES'?5.6:91;
+    const last=m.library==='BPASS'?100000:360000000;
+    const wide=synth(s);
+    assert.equal(wide.wave[0],first);
+    assert.equal(wide.wave.at(-1),last);
+    assert.equal(wide.wave.length,wide.flux.length);
+    assert(wide.wave.every((x,i)=>!i||x>wide.wave[i-1]));
+    const core=synth(s,s.age,false);
+    assert.equal(wide.flux[wide.wave.indexOf(W[500])],core.flux[500]);
     const imfs=imfExperiment(s);
     const variants=[imfs.front,...imfs.others];
     assert.equal(imfs.front.id,s.id);
     assert(variants.length<=4&&variants.length>=3);
-    assert(variants.every(v=>metalOf(v)===grid.z&&modelOf(v).library===m.library&&modelOf(v).limit===m.limit));
+    assert(variants.every(v=>modelOf(v).evolution===m.evolution&&metalOf(v)===grid.z&&modelOf(v).library===m.library&&modelOf(v).limit===m.limit));
     if(key[0]==='b'){
      assert.equal(variants.length,grid.z===.1?3:4);
      const lib=libraryExperiment(s);
@@ -60,7 +71,36 @@ async function test(){
    }
   }
  }
- assert.equal(seen.size,198);
+ assert.equal(seen.size,315);
+ let pairs=0;
+ for(const key of libraries.BPASS.imfs){
+  for(const id of Model[key].ids){
+   const binary={id,sf:'c',mass:7.2,age:23.4},sin=pairedBPASS(binary);
+   assert.deepEqual(pairedBPASS(sin),binary);
+   assert.equal(modelOf(sin).imf,modelOf(binary).imf);
+   assert.equal(modelOf(sin).evolution,'single');
+   assert.equal(metalOf(sin),metalOf(binary));
+   const singleSpec=synth(sin),binSpec=synth(binary);
+   const a={...binary,...binSpec},b={...sin,...singleSpec};
+   near(spectralRatio([a,b],1330),binSpec.flux[1330]/singleSpec.flux[1330]);
+   assert.equal(spectralRatio([a,b],1330),spectralRatio([b,a],1330));
+   assert.equal(spectralRatio([a,{...b,age:27}],1330),null);
+   assert.equal(spectralRatio([a,{...b,flux:[0]}],0),null);
+   assert.notEqual(binSpec.q,singleSpec.q);
+   assert.notEqual(binSpec.flux[1330],singleSpec.flux[1330]);
+   assert.deepEqual(binSpec.wave,singleSpec.wave);
+   const ex=pairExperiment(sin,'p');
+   assert.deepEqual(ex.front,sin);
+   assert.deepEqual(ex.other,binary);
+   assert.deepEqual(bandLimits([singleSpec,binSpec],'all'),[1,100000]);
+   pairs++;
+  }
+ }
+ const example={id:'p1',sf:'s',mass:6,age:10};
+ near(synth(example).q/synth(pairedBPASS(example)).q,5.48642055);
+ assert.equal(pairs,117);
+ console.log('PASS',pairs,'matched BPASS single/binary pairs');
+
  assert.equal(Object.keys(sets).length,seen.size);
  assert.equal(sets[nearestZ('ps',.00001)].z,.00001);
  assert.equal(sets[nearestZ('bt',.1)].z,.05);
@@ -79,16 +119,22 @@ async function test(){
   });
   assert.equal(new Set(results).size,3)
  }
- const group=['bt','bsc','bls','ps'].map(key=>{
+ // Mixed coverage must keep both outer edges, even if the active spectrum is shorter.
+ const selected=['bs','bss','ss'].map(key=>synth({id:nearestZ(key,.008),age:10,sf:'s',mass:6}));
+ assert.deepEqual(bandLimits(selected,'all'),[1,360000000]);
+ assert.deepEqual(bandLimits(selected,'main'),[200,25000]);
+ assert.deepEqual(bandLimits(selected,'short'),[1,228]);
+ assert.deepEqual(bandLimits(selected,'long'),[25000,360000000]);
+ const group=['bt','bsc','ss','ps'].map(key=>{
   const s={id:nearestZ(key,.008),age:5,mass:6,sf:'s'};
   return {...s,...synth(s),track:track(s)};
  });
  for(const type of ['spec','info','track']){
   const [header,...rows]=exportCSV(type,group,8).trim().split('\r\n').map(line=>line.split(','));
-  assert.equal(new Set(rows.map(row=>row[2])).size,group.length);
+  assert.equal(new Set(rows.map(row=>row[2]+row[header.indexOf('evolution')])).size,group.length);
   if(type==='spec'){
-   assert.equal(rows.length,4*N);
-   near(Number(rows[0][header.indexOf('lambda_obs_A')]),9*W[0]);
+   assert.equal(rows.length,group.reduce((acc,o)=>acc+o.wave.length,0));
+   near(Number(rows[0][header.indexOf('lambda_obs_A')]),9*group[0].wave[0]);
   }
   if(type==='info')assert.equal(rows.length,4);
   for(const row of rows){
@@ -96,6 +142,7 @@ async function test(){
    assert.equal(row.length,header.length);
    assert.equal(row[2],m.imf);
    assert.equal(row[8],m.source);
+   assert.equal(row[header.indexOf('evolution')],m.evolution);
    assert.equal(row[10],String(m.limit));
    assert.equal(row[11],String(m.slope??''));
    assert.equal(row[header.indexOf('spectral_library')],libraries[m.library].title);
@@ -105,7 +152,7 @@ async function test(){
  console.log('PASS',seen.size,'independent SSP grids × 2 SFHs × 9 ages');
 }
 const app=read('app.js'),learn=read('learn.js');
-const parts=[learn.slice(learn.indexOf('function compareKeys('),learn.indexOf('let original=')),app.slice(app.indexOf('const MET='),app.indexOf('const initial=')),
+const parts=[app.slice(app.indexOf('function bandLimits('),app.indexOf('function displayWave(')),learn.slice(learn.indexOf('function compareKeys('),learn.indexOf('let original=')),app.slice(app.indexOf('const MET='),app.indexOf('const initial=')),
  app.slice(app.indexOf('const nameOf='),app.indexOf('function info(')),
  app.slice(app.indexOf('function series('),app.indexOf('function spark(')),
  app.slice(app.indexOf('function exportCSV('),app.indexOf('const ro=new ResizeObserver'))];

@@ -41,7 +41,7 @@ def record(f):
     return np.frombuffer(block, '<f4', n, 4).astype(float), block[4+4*n:]
 
 
-def read_bc(f, z, ages):
+def read_bc(f, z, ages, *, raw=False):
     t, hdr = record(f)
     lo, hi, segments, x, ml, mu, mass, stars, norm = struct.unpack_from('<ffi6f', hdr)
     # GALAXEV stores dN/dlog M ∝ M^(-x). Verify the normalization per initial Msun.
@@ -54,7 +54,18 @@ def read_bc(f, z, ages):
     if not (len(w) in {16902, 7125, 2023} and 0<w[0]<200 and w[-1]>25000 and np.all(np.diff(w)>0)):
         raise ValueError('unexpected BC03 wavelengths')
     ll = np.array([record(f)[0] for _ in ages])
-    return reduce(w, ll)
+    return (w, ll) if raw else reduce(w, ll)
+
+
+def bpass_core(ll):
+    """BPASS has equally spaced 1 A samples. Count the whole threshold bin."""
+    w = np.arange(1.,25001.)
+    out = reduce(w,ll[:,:25000])
+    for index,cut in enumerate([912,504,228],1):
+        out[:,index] = (ll[:,:cut] @ w[:cut])/HC*1.e-13
+    if not np.isfinite(out).all() or out.min()<0:
+        raise ValueError('invalid BPASS rates')
+    return out
 
 
 def read_bp(f, z, ages):
@@ -65,7 +76,7 @@ def read_bp(f, z, ages):
     np.testing.assert_array_equal(data[:,0], np.arange(1,25001))
     if data.shape[1]!=52:
         raise ValueError('unexpected BPASS columns')
-    return reduce(data[:,0], data[:,1:len(ages)+1].T * 1.e-6)
+    return bpass_core(data[:,1:len(ages)+1].T * 1.e-6)
 
 
 def build(key, path, catalog, grid):

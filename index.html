@@ -3,11 +3,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a101d">
 <title>SPS Lab · 星族合成实验室 | liupeiai</title>
-<meta name="description" content="用 BC03 和 BPASS 星族模型探索紫外至近红外的光谱、绝对星等和电离光子产生率。支持 IMF 对比、年龄演化及 CSV 和 PNG 导出。">
-<link rel="stylesheet" href="style.css?v=lib221a">
-<link rel="stylesheet" href="lab.css?v=lib221a">
+<meta name="description" content="使用 BC03 和 BPASS v2.2.1 探索全波段光谱，按相同 IMF、年龄和金属丰度同步比较单星与双星星族。支持 IMF 对比、年龄演化及 CSV 和 PNG 导出。">
+<link rel="stylesheet" href="style.css?v=bp221wide2">
+<link rel="stylesheet" href="lab.css?v=bp221wide2">
 <link rel="icon" href="logo.svg">
-<link rel="preload" as="fetch" crossorigin href="data/b2.bin">
 </head>
 <body>
 <header><div class="nav wrap">
@@ -21,7 +20,7 @@
  <section class="intro" aria-label="星族合成实验室">
   <canvas id="cosmos" aria-hidden="true"></canvas>
   <div class="introText"><h1>星族合成实验室</h1>
-  <p>选择光谱库和初始质量函数，比较星族光谱与电离辐射。</p></div>
+  <p>切换光谱库和 IMF，对比单星与双星的光谱及电离辐射。</p></div>
   <div class="quick"><div class="quickTitle"><i data-i="layers"></i>快速实验<span id="demoStatus"></span></div>
    <div class="quickBtns"><button data-example="imf">IMF 对比</button><button data-example="age">年龄对比</button><button data-example="models">单星与双星</button><button data-example="sf">成星历史</button><button id="restore" hidden>退出示例</button></div>
   </div>
@@ -34,16 +33,17 @@
  <label for="model">合成模型</label>
  <div class="modelbox"><canvas id="stars" aria-hidden="true"></canvas>
  <div id="modeltext"><b>BC03 <em>单星</em></b><span>2016 更新版</span></div><i data-i="down"></i>
- <select id="model"><option value="b">BC03 · 单星</option><option value="p">BPASS · 双星</option></select></div></div>
+ <select id="model"><option value="b">BC03 · 单星</option><option value="s">BPASS · 单星</option><option value="p">BPASS · 双星</option></select></div></div>
  <div class="fieldset full libraryField">
  <div class="between"><label for="library">恒星光谱库</label>
- <button id="compareLib" data-example="library" type="button" title="固定当前 IMF 与其他参数，叠加三套光谱库">对比光谱库</button><span id="libFixed" hidden>模型内置</span></div>
+ <button id="compareLib" data-example="library" type="button" title="固定当前 IMF 与其他参数，叠加三套光谱库">对比光谱库</button><button id="pairButton" type="button" hidden>同步对比单星与双星</button></div>
  <div class="selectbox libSelect"><select id="library"></select><i data-i="down"></i></div>
  </div>
  <div class="fieldset full imfField">
  <div class="between"><label for="imf">初始质量函数 IMF</label><span id="imfCount"></span></div>
  <div class="selectbox imfSelect"><select id="imf" aria-describedby="imfInfo"></select><i data-i="down"></i></div>
  <div id="imfInfo" aria-live="polite"></div>
+ <div class="coverage">波长覆盖 <span id="waveCoverage"></span></div>
  </div>
  <div class="fieldset full">
  <label>恒星形成历史</label>
@@ -91,7 +91,14 @@
     <div id="pending" hidden><span>正在读取星族网格…</span><button id="retry" hidden>重试</button></div>
   </div>
   <div id="ctls" class="toolbar">
-   <div class="bands"><button class="on" data-band="all">总览</button><button data-band="ion">电离紫外</button><button data-band="uv">紫外</button><button data-band="opt">可见光</button><button data-band="nir">近红外</button></div>
+   <div class="bands" aria-label="静止系波段">
+   <button class="on" data-band="all">全波段</button><button data-band="main" title="200–25,000 Å">常用</button><button data-band="short" title="模型下限至 228 Å">短波</button><button data-band="ion" title="200–912 Å">电离紫外</button><button data-band="uv">紫外</button><button data-band="opt">可见光</button><button data-band="nir">近红外</button><button data-band="long" title="2.5 μm 至模型上限">长波</button>
+   </div>
+   <form id="waveRange">
+    <span>静止波长</span><input id="waveMin" type="number" aria-label="起始静止波长（埃）" step="any" min="0" required>
+    <span>–</span><input id="waveMax" type="number" aria-label="终止静止波长（埃）" step="any" min="0" required>
+    <span>Å</span><button type="submit">应用</button><output id="rangeCaption"></output>
+   </form>
    <div class="graphopts"><label class="check"><input type="checkbox" id="lines" checked><span></span>谱线标记</label>
    <label class="check"><input type="checkbox" id="logy" checked><span></span>对数纵轴</label></div>
   </div>
@@ -128,7 +135,9 @@
 <h3>模型与适用范围</h3>
 <p><b>BC03 · 单星</b>　2016 更新版支持 MILES、STELIB、BaSeL。前两者在光学波段采用经验光谱，BaSeL 为低分辨率理论库。页面采用统一波长分箱，原始分辨率和波长覆盖的区别仍会影响比较。Kroupa、Chabrier、Salpeter 均有 7 档 Z，数据来自 BAGPIPES 和 <a href="https://synthesizer-project.github.io/synthesizer/emission_grids/grids.html" target="_blank" rel="noopener">Synthesizer</a>。</p>
 <p><b>BC03 · Top-heavy</b>　来自 <a href="https://www.bruzual.org/bc03/Updated_version_2016/" target="_blank" rel="noopener">Bruzual 发布的三套 THIMF 网格</a>，0.1–100 M☉ 全段 α = 1。每套提供 6 档 Z，范围为 0.0001–0.05。在 Z = 0.1 进行 IMF 对比时，仅显示其余三种 IMF。</p>
-<p><b>BPASS · 双星</b>　v2.2.1 的大气模型已组合在本征光谱中。9 种 IMF 均提供 13 档 Z，范围为 0.00001–0.04。分段幂律在 0.5 M☉ 处分段，低质量端 α₁ = 1.30，高质量端 α₂ 为 2.00、2.35 或 2.70。分段幂律与 Chabrier 均提供 100 和 300 M☉ 两种上限。</p>
+<p><b>BPASS · 单星与双星</b>　两种演化模式均为 v2.2.1，使用模型内置的复合光谱库。选择 BPASS 后点击「同步对比单星与双星」，年龄、IMF、金属丰度、累计形成质量和成星历史会同时作用于两套网格。悬停光谱可读取该波长的双星与单星光度比。切换到星族演化可查看相同指标随年龄的变化。双星模型描述包含双星相互作用的星族。</p>
+<p>从 BC03 进入「单星与双星」时，两条曲线均切换为 BPASS。Salpeter 和 Chabrier 对应同名的 100 M☉ 配置，其他情况使用最近选择的 BPASS IMF，初始为 imf135_300。没有对应的 Z 时会提示并为两条曲线选用相同的邻近档位。</p>
+<p>9 种 IMF 均提供 13 档 Z，范围为 0.00001–0.04。分段幂律在 0.5 M☉ 处分段，低质量端 α₁ = 1.30，高质量端 α₂ 为 2.00、2.35 或 2.70。分段幂律与 Chabrier 均提供 100 和 300 M☉ 两种上限。</p>
 <p><b>BPASS · Salpeter</b>　取自 <a href="https://heloises.github.io/hoki/quick_start.html" target="_blank" rel="noopener">BPASS v2.2.1 发布包</a>。imf135all_100 在 0.1–100 M☉ 全段采用 α = 2.35，与 imf135_100 的低质量端斜率不同。</p>
 <p>每个选项均读取对应光谱。切换至缺少当前 Z 的网格时，页面选择对数距离最近的可用值并提示。不同模型的演化轨迹、IMF 和光谱库可能同时变化。所有网格均有金属，不适用于 Z = 0 的第一代恒星，未模拟超新星反馈、星云、尘埃或星系际介质吸收。</p>
 <h3>成星历史与参数</h3>
@@ -136,17 +145,18 @@
 <p>初始质量输入 log₁₀(M / M☉)，例如 6 代表 100 万个太阳质量。Z 是金属质量分数，滑条各档对应原始网格，不在不同 Z 间插值。光度随 log 年龄分段线性插值。BC03 首个年龄区间对时间线性插值，BPASS 在 1 Myr 之前沿用首帧近似。</p>
 <p><b>波长红移</b>　所有对比曲线共享同一个 z。仅将横坐标变为 λ<sub>obs</sub> = (1+z) λ<sub>rest</sub>，纵轴仍为静止系本征光度，不包含距离衰减。星族年龄只在设定 z &gt; 0 时进行宇宙年龄提示，采用平直 ΛCDM，H₀ = 70 km s⁻¹ Mpc⁻¹，Ωₘ = 0.3，忽略辐射。</p>
 <h3>光谱和派生量</h3>
-<p>纵轴 λLλ 表示每单位自然对数波长的光度，Lλ 和 Lν 分别为每单位波长和频率的光度。对数纵轴的数值以 10 为底。CSV 记录光谱库、IMF、幂律斜率和模型版本。导出光谱时三种光度同时保留，CSV 中的 series 为 0 时表示当前星族，其余行按图例顺序编号。</p>
-<p>显示与导出的静止波长范围为 200–25,000 Å。将原始网格分段线性积分到约 2500 个对数波长箱，使用箱内平均 Lλ 和几何中心波长。两模型统一采用 L☉ = 3.828 × 10³³ erg s⁻¹。仅供宽带趋势分析，不适合窄线测量。对数纵轴不显示零值。</p>
+<p>纵轴 λLλ 表示每单位自然对数波长的光度，Lλ 和 Lν 分别为每单位波长和频率的光度。对数纵轴的数值以 10 为底。CSV 记录光谱库、IMF、幂律斜率、演化模式和模型版本。导出光谱时三种光度同时保留，CSV 中的 series 为 0 时表示当前星族，其余行按图例顺序编号。</p>
+<p>「全波段」按原始数据覆盖范围显示，BPASS 为 1–100,000 Å，BC03 MILES 为 5.6–360,000,000 Å，STELIB 与 BaSeL 为 91–360,000,000 Å。切换「常用」可查看 200–25,000 Å，也可输入静止系波长范围。红移只改变横轴显示。导出始终保留每条曲线的全部波长范围。</p>
+<p>200–25,000 Å 采用 2500 个分箱的平均 Lλ 和几何中心波长。两端采用原始采样，BPASS 在 25,000 Å 以上保留边界并另外积分为 400 个波长箱。极短波和长波端可能包含零值、极小值或稀疏采样。对数轴不显示零值，模型范围外不外推。两模型统一采用 L☉ = 3.828 × 10³³ erg s⁻¹。仅供宽带趋势分析，不适合窄线测量。</p>
 <ul>
 <li><b>M<sub>UV</sub></b>　取 1450–1550 Å 窗口内 Lν 按波长的均值，按 10 pc 换算 AB 绝对星等。</li>
-<li><b>Q(H)</b>　在原始波长网格上对 Lλ λ / (hc) 从最短波长积分到 912 Å，得到每秒氢电离光子数。He I、He II 的阈值取 504、228 Å。数值为本征产生率，未乘逃逸率。</li>
+<li><b>Q(H)</b>　对 Lλ λ / (hc) 从最短波长积分至 912 Å。BPASS 按原始 1 Å 采样整格求和，含阈值点。BC03 在原始波长网格上用梯形积分。He I、He II 的阈值为 504 和 228 Å。缩放或改变显示波段不影响积分。数值为本征产生率，未乘逃逸率。</li>
 <li><b>ξ<sub>ion</sub></b>　Q(H) 除以上述平均 Lν，按 Hz erg⁻¹ 取十进对数。</li>
 <li><b>β<sub>UV</sub></b>　在 1268–2580 Å 的十个紫外连续谱窗口内，对窗口平均光度按 log Lλ = β log λ + C 做等权拟合。老年星族紫外辐射微弱，斜率仅作参考。</li>
 </ul>
-<p>总览显示静止系 500–25,000 Å，可切换「电离紫外」查看 200–912 Å。彩带按照静止波长示意不同波段。谱线标记仅表示参考波长。下方小图为同一模型在 1 Myr 至 13.8 Gyr 的演化，亮点表示当前年龄。演化图显示模型年龄节点与当前选点，下载的光谱 CSV 包含完整波段及全部对比曲线。</p>
+<p>「短波」从原始下限显示至 228 Å，「电离紫外」显示 200–912 Å。彩带按照静止波长示意不同波段。谱线标记仅表示参考波长。下方小图为同一模型在 1 Myr 至 13.8 Gyr 的演化，亮点表示当前年龄。演化图显示模型年龄节点与当前选点，下载的光谱 CSV 包含完整波段及全部对比曲线。</p>
 <h3>参考文献</h3>
 <p><a href="https://doi.org/10.1046/j.1365-8711.2003.06897.x" target="_blank" rel="noopener">Bruzual &amp; Charlot 2003</a> · <a href="https://arxiv.org/abs/1712.04452" target="_blank" rel="noopener">Carnall et al. 2018</a> · <a href="https://doi.org/10.1093/mnras/sty1353" target="_blank" rel="noopener">Stanway &amp; Eldridge 2018</a> · <a href="https://doi.org/10.1086/174346" target="_blank" rel="noopener">Calzetti et al. 1994</a></p>
 </div></dialog>
-<script src="data/grid.js?v=lib221a"></script><script src="science.js?v=lib221a"></script><script src="app.js?v=lib221a"></script><script src="learn.js?v=lib221a"></script>
+<script src="data/grid.js?v=bp221wide2"></script><script src="science.js?v=bp221wide2"></script><script src="app.js?v=bp221wide2"></script><script src="learn.js?v=bp221wide2"></script>
 </body></html>

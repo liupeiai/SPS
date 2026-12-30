@@ -6,6 +6,7 @@ const betaWindows=fitWindows.map(([a,b])=>W.map((x,i)=>x>=a&&x<=b?i:-1).filter(i
 // Each key resolves one library + IMF. Only published combinations are listed.
 const families = {
  b:{label:'BC03',qual:'单星',libs:['MILES','STELIB','BaSeL']},
+ s:{label:'BPASS',qual:'单星',libs:['BPASS']},
  p:{label:'BPASS',qual:'双星',libs:['BPASS']}
 };
 const libraries={
@@ -17,10 +18,22 @@ const libraries={
 const Model={};
 function addIMF(key, imf, title, short, limit, note, slope=null, single=null){
  const family=families[key[0]],ids=GRID.tables[key];
- const library=family.libs.find(lib=>libraries[lib].imfs.includes(key));
- const source=key[0]==='p'?'BPASS v2.2.1':'BC03 (2016) · '+library;
- Model[key]={...family,key,library,imfs:libraries[library].imfs,imf,title,short,limit,note,slope,single,source,ids};
- for(const id of ids)sets[id].ages=GRID.ages[key[0]];
+ const bc=key[0]==='b',library=bc?family.libs.find(lib=>libraries[lib].imfs.includes(key)):'BPASS';
+ const source=bc?'BC03 (2016) · '+library:'BPASS v2.2.1';
+ const imfs=key[0]==='s'?libraries.BPASS.imfs.map(k=>'s'+k.slice(1)):libraries[library].imfs;
+ const evolution=key[0]==='p'?'binary':'single';
+ Model[key]={...family,key,library,imfs,imf,title,short,limit,note,slope,single,source,ids,evolution};
+ const ext=bc?GRID.bcExtension:GRID.extension;
+ const axis=bc?ext.axes[ext.byIMF[key]]:ext;
+ const wavelengths=[...axis.blue,...W,...axis.red];
+ const block=ext.block||ids.length;
+ ids.forEach((id,i)=>{
+  const file='grids/'+key+'-wide'+(bc?'-'+Math.floor(i/block):'');
+  sets[id].ages=GRID.ages[bc?'b':'p'];
+  sets[id].wide={file,offset:i%block,count:Math.min(block,ids.length-block*Math.floor(i/block)),
+   wavelengths,blue:axis.blue.length,cols:axis.blue.length+axis.red.length,scale:ext.scale}
+ });
+ if(key[0]==='p')addIMF('s'+key.slice(1),imf,title,short,limit,note,slope,single);
 }
 for(const lib of families.b.libs){
  const [k,c,s,t]=libraries[lib].imfs;
@@ -44,6 +57,24 @@ const modelOf=o=>Model[sets[o.id].imf];
 function keyForLibrary(m,library){
  return libraries[library].imfs.find(k=>Model[k].imf===m.imf)
 }
+function pairedBPASS(state){
+ const m=modelOf(state);
+ if(m.library!=='BPASS')throw Error('请选择 BPASS');
+ const target=Model[(m.evolution==='single'?'p':'s')+m.key.slice(1)];
+ const id=target.ids.find(id=>sets[id].z===sets[state.id].z);
+ if(!id||m.imf!==target.imf||m.limit!==target.limit||m.source!==target.source)throw Error('未找到对应的 BPASS 网格');
+ return {...state,id}
+}
+// Report a binary-to-single ratio only for genuinely matched BPASS spectra.
+function spectralRatio(list,index){
+ if(list.length!==2||list.some(o=>modelOf(o).library!=='BPASS'))return null;
+ const sin=list.find(o=>modelOf(o).evolution==='single');
+ const bin=list.find(o=>modelOf(o).evolution==='binary');
+ if(!sin||!bin||sin.age!==bin.age||sin.sf!==bin.sf||sin.mass!==bin.mass||
+    modelOf(sin).imf!==modelOf(bin).imf||sets[sin.id].z!==sets[bin.id].z)return null;
+ const d=sin.flux[index],ratio=bin.flux[index]/d;
+ return d>0&&Number.isFinite(ratio)?ratio:null
+}
 function nearestZ(key,z){
  return Model[key].ids.reduce((a,b)=>Math.abs(log(sets[a].z/z))<=Math.abs(log(sets[b].z/z))?a:b)
 }
@@ -52,21 +83,39 @@ function unpackGrid(id,data){
  if(data.length!==size*(desc.count||1))throw Error('网格长度有误');
  return data.subarray(offset,offset+size)
 }
-async function getGrid(id){
- const desc=sets[id],file=desc.file||id;
- if(desc.data)return desc.data;
+async function loadBlock(file,length){
  if(!cache.has(file)){
-  const task=fetch('data/'+file+'.bin').then(async r=>{
+  const task=fetch('data/'+file+'.bin?v=bp221wide2').then(async r=>{
    if(!r.ok)throw Error('数据读取失败');
    const data=new Float32Array(await r.arrayBuffer());
-   unpackGrid(id,data);
+   if(data.length!==length)throw Error('网格长度有误');
    return data
   }).catch(err=>{cache.delete(file);throw err});
   cache.set(file,task)
  }
- const block=await cache.get(file);
- desc.data=unpackGrid(id,block);
- return desc.data
+ return cache.get(file)
+}
+async function getGrid(id){
+ const d=sets[id],x=d.wide,n=d.ages.length*x.cols;
+ if(!d.data){
+  const [main,extra]=await Promise.all([
+   loadBlock(d.file||id,d.ages.length*COLS*(d.count||1)),
+   loadBlock(x.file,n*x.count)
+  ]);
+  x.data=extra.subarray(n*x.offset,n*(x.offset+1));
+  d.data=unpackGrid(id,main)
+ }
+ return d.data
+}
+function fullSpectrum(wide,core,weight,mult){
+ const flux=new Float64Array(wide.wavelengths.length);
+ flux.set(core,wide.blue);
+ for(let j=0;j<weight.length;j++){
+  if(!weight[j])continue;
+  const f=weight[j]*mult/wide.scale;
+  for(let i=0;i<wide.cols;i++)flux[i<wide.blue?i:i+N]+=f*wide.data[j*wide.cols+i]
+ }
+ return {flux,wave:wide.wavelengths}
 }
 // Flux density is linear in log age. Integrate its two interpolation weights exactly in linear time.
 function weights(ages,t,csf){
@@ -86,7 +135,7 @@ function weights(ages,t,csf){
  }
  return w
 }
-function synth(s,age=s.age){
+function synth(s,age=s.age,full=true){
  const {ages,data}=sets[s.id],weightsAt=weights(ages,age,s.sf==='c');
  const spec=new Float64Array(COLS);
  for(let j=0;j<ages.length;j++){
@@ -104,14 +153,15 @@ function synth(s,age=s.age){
   xm+=x;ym+=y;xx+=x*x;xy+=x*y;n++;
  }
  const beta=n>=3?(n*xy-xm*ym)/(n*xx-xm*xm):NaN;
- return {flux,m:[-2.5*log(uv/(4*Math.PI*3.08567758149e19**2))-48.6,log(q),log(q/uv),beta,log(he),log(he2),log(uv)],uv,q,he,he2}
+ const spectrum=full?fullSpectrum(sets[s.id].wide,flux,weightsAt,mult):{flux,wave:W};
+ return {...spectrum,m:[-2.5*log(uv/(4*Math.PI*3.08567758149e19**2))-48.6,log(q),log(q/uv),beta,log(he),log(he2),log(uv)],uv,q,he,he2}
 }
 const curves=new Map();
 function track(s){
  const key=s.id+s.sf;
  if(!curves.has(key)){
   const ages=[...new Set([1,...sets[s.id].ages.filter(a=>a>=1&&a<=13800),13800])].sort((a,b)=>a-b);
-  const a=ages.map(age=>({t:age,m:synth({...s,mass:6},age).m}));
+  const a=ages.map(age=>({t:age,m:synth({...s,mass:6},age,false).m}));
   curves.set(key,a)
  }
  const d=s.mass-6;

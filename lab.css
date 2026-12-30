@@ -67,3 +67,21 @@ summary::-webkit-details-marker{display:none}
 #library:disabled{opacity:1;cursor:default;color:#b6cadb}
 #library:disabled+i{display:none}
 @media(max-width:800px){.form .libraryField{grid-column:1/-1}.form .fieldset.full{grid-row:auto}}
+
+/* Matched BPASS comparison and the native rest wavelength range */
+#pairButton{color:#79e3f6;font-size:.8rem;line-height:1.5;text-decoration:underline;text-underline-offset:3px}
+#pairButton:hover{color:white}
+.coverage{font-size:.78rem;color:#9bafc9;margin:2px 0 0 1px;line-height:1.45}
+.coverage span{font-variant-numeric:tabular-nums;color:#bcd8ed}
+#ctls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px}
+#ctls .bands{grid-column:1/-1;display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:100%}
+#ctls .bands button{padding:0 3px;white-space:nowrap;justify-content:center}
+#waveRange{display:flex;flex-wrap:wrap;align-items:center;gap:7px;color:var(--soft);font-size:.8rem}
+#waveRange input{width:92px;padding:6px 5px;text-align:center;background:#0c1729;color:#d6f3ff;border:1px solid #314c67;border-radius:6px;font-size:.82rem;font-variant-numeric:tabular-nums;appearance:textfield}
+#waveRange input::-webkit-inner-spin-button,#waveRange input::-webkit-outer-spin-button{appearance:none}
+#waveRange button{padding:6px 11px;background:#183449;border:1px solid #346278;color:#82e8fa;border-radius:6px}
+#waveRange button:hover{border-color:#7ae8fc}
+#rangeCaption{margin-left:5px;color:#96b1c9;font-size:.77rem}
+@media(max-width:1250px){#rangeCaption{display:none}}
+@media(max-width:1030px){#ctls{grid-template-columns:1fr}#ctls .graphopts{justify-content:space-between}#ctls .bands{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:550px){#waveRange{gap:4px;font-size:.75rem}#waveRange input{flex:1;min-width:55px;width:65px;font-size:.74rem;padding:7px 2px}#waveRange button{padding:6px 8px}#pairButton{font-size:.75rem}#ctls .bands button{font-size:.78rem}}
