@@ -33,7 +33,8 @@ function constellation(){
 }
 const skySizer=new ResizeObserver(constellation);skySizer.observe($('cosmos'));
 const hints=[
- ['合成模型','BC03 采用单星演化，BPASS 含双星相互作用。两套模型共享的金属丰度为 Z = 0.008，初始质量函数各自固定。'],
+ ['合成模型','BC03 采用单星演化，BPASS 含双星相互作用。选择模型后，可切换它支持的 IMF 和金属丰度。'],
+ ['初始质量函数','IMF 描述恒星出生时的质量分布。固定星族总质量时，较小的高质量端斜率 α₂ 通常意味着更多大质量恒星。'],
  ['成星历史','瞬时星暴令所有恒星同时诞生。持续成星在指定时段内均匀形成相同的总质量，其中包含刚诞生的恒星。'],
  ['星族年龄','这里的 t 表示从开始成星到现在的时间。1 Myr 是一百万年。拖动滑条或输入精确数值，按回车生效。'],
  ['金属丰度','Z 是出生时氢和氦以外的元素所占的质量分数。Z = 0.004 表示 0.4% 的初始质量来自这些元素。不同档位对应原始模型网格。'],
@@ -51,7 +52,7 @@ $$('.form .fieldset label').forEach((label,i)=>{
  b.className='ask';b.textContent='?';b.setAttribute('aria-label',key+'说明');b.setAttribute('aria-expanded','false');
  function show(){
   hideParam();const el=$('paramTip');tipAnchor=b;b.setAttribute('aria-expanded','true');
-  el.textContent=help;el.hidden=false;
+  el.textContent=help+(i===1?' '+modelOf(s).note:'');el.hidden=false;
   const r=b.getBoundingClientRect(),left=clamp(r.left-18,10,innerWidth-el.offsetWidth-10);
   el.style.left=left+'px';el.style.top=(r.bottom+el.offsetHeight+14<innerHeight?r.bottom+8:r.top-el.offsetHeight-8)+'px';
  }
@@ -71,14 +72,24 @@ const tasks={
  models:{front:{...initial,id:'p1'},other:{...initial,id:'b3'},title:'单星与双星',message:'固定 Z = 0.008、年龄 10 Myr 和初始质量 10⁶ M☉。比较两条光谱的短波端，并留意两套模型采用了不同的初始质量函数。'},
  sf:{front:{...initial,age:100,sf:'c'},other:{...initial,age:100},title:'成星历史',message:'同样在 100 Myr 内形成 10⁶ M☉ 的恒星。持续成星的星族仍有年轻大质量恒星，比较它们与瞬时星暴的电离光子产生率。'}
 };
+function imfExperiment(){
+ const m=modelOf(s),bc=s.id[0]==='b',limit=m.limit;
+ const keys=bc?['b','bc','bs']:['p100_'+limit,limit===300?'p':'p135_100','p170_'+limit];
+ const main=keys.includes(m.key)?m.key:keys[1];
+ const variant=k=>({...s,id:nearestZ(k,metalOf(s))});
+ const others=keys.filter(k=>k!==main).map(variant);
+ return {front:variant(main),others,title:'IMF 对比',message:
+   (bc?'比较 Kroupa、Chabrier 和 Salpeter。':'分段幂律的质量上限固定为 '+limit+' M☉，比较 α₂ = 2.00、2.35 和 2.70。')+
+   '各曲线的年龄、金属丰度、成星历史和总质量均相同。'}
+}
 let original=null,example=null,requestId=0;
 function capture(){
- return {s:{...s},pinned:[...pinned],z,view,band,zoom,mode,metric,lines:$('lines').checked,logy:$('logy').checked}
+ return {s:{...s},imfs:{...lastIMF},pinned:[...pinned],z,view,band,zoom,mode,metric,lines:$('lines').checked,logy:$('logy').checked}
 }
 function exitExample(restore){
  requestId++;
  if(restore&&original){
-  Object.assign(s,original.s);pinned=original.pinned;
+  Object.assign(s,original.s);Object.assign(lastIMF,original.imfs);pinned=original.pinned;
   ({z,view,band,zoom,mode,metric}=original);
   $('lines').checked=original.lines;$('logy').checked=original.logy
  }
@@ -87,14 +98,15 @@ function exitExample(restore){
  if(restore)refresh()
 }
 async function runExample(key){
- const ex=tasks[key],id=++requestId,stamp=token;
+ const ex=key==='imf'?imfExperiment():tasks[key],id=++requestId,stamp=token;
+ const others=ex.others||[ex.other];
  $('demoStatus').textContent='载入中…';
  try{
-  await Promise.all([getGrid(ex.front.id),getGrid(ex.other.id)]);
+  await Promise.all([ex.front,...others].map(v=>getGrid(v.id)));
   if(id!==requestId||stamp!==token)return;
   if(!original)original=capture();
-  example=key;Object.assign(s,ex.front);pinned=[make(ex.other,PALETTE[1])];
-  z=0;band='all';view='sed';zoom=null;metric=0;mode='e';$('lines').checked=$('logy').checked=true;
+  example={...ex,key,others};Object.assign(s,ex.front);pinned=others.map((v,i)=>make(v,PALETTE[i+1]));
+  if(key!=='imf'){z=0;band='all';view='sed';zoom=null;metric=0;mode='e';$('lines').checked=$('logy').checked=true}
   $('restore').hidden=false;
   $$('[data-example]').forEach(b=>b.classList.toggle('running',b.dataset.example===key));
   await refresh()
@@ -112,16 +124,22 @@ function updateReading(){
  $('frameTag').textContent=view==='age'?'年龄序列':z?'z = '+z:'静止系';
  if(example){
   const same=(x,y)=>y&&Object.keys(initial).every(k=>x[k]===y[k]);
-  const p=tasks[example],exact=same(s,p.front)&&pinned.length===1&&same(pinned[0],p.other);
+  const p=example,exact=same(s,p.front)&&pinned.length===p.others.length&&pinned.every((v,i)=>same(v,p.others[i]));
+  let message=p.message;
+  if(exact&&p.key==='imf'){
+   const sorted=all().slice().sort((a,b)=>b.q-a.q),high=sorted[0],low=sorted.at(-1);
+   const which=o=>modelOf(o).slope?'α₂ = '+modelOf(o).slope.toFixed(2):modelOf(o).short;
+   if(low.q>0)message+=' 在 '+atAge(high.age)+' 时，'+which(high)+' 的 Q(H) 是 '+which(low)+' 的 '+(high.q/low.q).toPrecision(3)+' 倍。'
+  }
   $('context').hidden=false;
-  $('context').innerHTML='<strong>'+p.title+'</strong><span>'+(exact?p.message:'你已调整示例。当前读数和曲线反映最新参数。点击原示例可重新载入，退出示例可恢复先前的设置。')+'</span>';
+  $('context').innerHTML='<strong>'+p.title+'</strong><span>'+(exact?message:'你已调整示例。当前读数和曲线反映最新参数。点击原示例可重新载入，退出示例可恢复先前的设置。')+'</span>';
  }
  $('how').innerHTML=view==='age'?
   '横轴为星族年龄，圆点标出当前选定的 <strong>'+L+'</strong>。'+nums[metric]+' 点击图中任意年龄，再切换到光谱分析可查看对应的光谱。':
   '横轴为'+(z?'观测':'静止系')+'波长，'+axis[mode]+'。<strong>912 Å</strong> 是氢的电离边，短波侧的光子可电离中性氢。虚线标示参考位置，不代表已经探测到谱线。';
  const expo=Math.floor(o.m[1]);
  $('photons').innerHTML='当前 M<sub>UV</sub> 为 <strong>'+fmt(o.m[0])+' mag</strong>，描述 1500 Å 附近的亮度。Q(H) 约为 <strong>'+(o.q/10**expo).toFixed(2)+' × 10<sup>'+expo+'</sup> s⁻¹</strong>，统计 912 Å 短波侧的光子。两者相对强弱可以用 ξ<sub>ion</sub> 比较。';
- $('physics').innerHTML='当前星族共形成 <strong>'+massLabel(o.mass)+'</strong> 的恒星，金属占初始质量的 <strong>'+labelNumber(d*100,3)+'%</strong>。固定二者有助于单独检验年龄和成星历史的影响。若只把质量提高 10 倍，Q(H) 也会上升 10 倍，ξ<sub>ion</sub> 保持不变。';
+ $('physics').innerHTML='当前星族共形成 <strong>'+massLabel(o.mass)+'</strong> 的恒星，金属占初始质量的 <strong>'+labelNumber(d*100,3)+'%</strong>。当前 IMF 为 <strong>'+modelOf(o).imf+'</strong>，单颗恒星的初始质量范围为 0.1–'+modelOf(o).limit+' M☉。'+modelOf(o).note+'若只把质量提高 10 倍，Q(H) 也会上升 10 倍，ξ<sub>ion</sub> 保持不变。';
  $('observing').innerHTML='在 z = '+z+' 时，静止系 1500 Å 对应 <strong>'+ln+' μm</strong>。波长按 (1 + z) 放大，纵轴保留本征光度。和实测数据比较时，还需要考虑光度距离、尘埃、星云发射和星系际介质的吸收。'
 }
 window.updateReading=updateReading;updateReading();

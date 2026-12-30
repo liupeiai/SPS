@@ -37,13 +37,23 @@ function atAge(x){return x>=1000?labelNumber(x/1000,5)+' Gyr':labelNumber(x,2)+'
 function sup(x){return String(x).split('').map(c=>c==='-'?'⁻':'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||c).join('')}
 function fmt(x){return !Number.isFinite(x)?'—':x.toFixed(2).replace('-','−')}
 const massLabel=x=>Number.isInteger(x)?'10'+sup(x)+' M☉':(10**(x%1)).toFixed(2)+'×10'+sup(Math.floor(x))+' M☉';
-const modelOf=o=>Model[o.id[0]],nameOf=o=>modelOf(o).label,metalOf=o=>sets[o.id].z;
-function info(o,short=false){return nameOf(o)+' · '+(o.sf==='s'?'瞬时':'持续')+(view==='sed'?' · '+atAge(o.age):'')+' · Z = '+metalOf(o)+(short?'':' · '+massLabel(o.mass))}
+const nameOf=o=>modelOf(o).label,metalOf=o=>sets[o.id].z;
+function info(o,short=false){return nameOf(o)+' · '+modelOf(o).short+' · '+(o.sf==='s'?'瞬时':'持续')+(view==='sed'?' · '+atAge(o.age):'')+' · Z = '+metalOf(o)+(short?'':' · '+massLabel(o.mass))}
 function notify(msg){clearTimeout(timer);$('toast').textContent=msg;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,2900)}
 function selectButtons(key,v){$$('[data-'+key+']').forEach(b=>{let on=b.dataset[key]===v;b.classList.toggle(key==='tab'?'active':'on',on);b.setAttribute('aria-pressed',String(on))})}
 function updateForm(){
  const m=modelOf(s);
- $('model').value=s.id[0];$('modeltext').innerHTML='<b>'+m.label+' <em>'+m.qual+'</em></b><span>'+m.imf+'</span>';
+ $('model').value=s.id[0];
+ $('modeltext').innerHTML='<b>'+m.label+' <em>'+m.qual+'</em></b><span>'+(s.id[0]==='b'?'MILES · 2016':m.key==='ps'?'v2.2 · FSPS':'v2.2.1')+'</span>';
+ const select=$('imf');
+ if(select.dataset.family!==s.id[0]){
+  select.replaceChildren(...m.imfs.map(key=>new Option(Model[key].title,key)));
+  select.dataset.family=s.id[0]
+ }
+ select.value=m.key;
+ $('imfCount').textContent=m.imfs.length+' 种可选';
+ $('imfInfo').textContent=(s.id[0]==='p'?m.imf+'  ·  ':'')+'0.1–'+m.limit+' M☉';
+ $('imfInfo').title=m.note;
  $('metal').innerHTML=m.ids.map(k=>'<option value="'+k+'">'+sets[k].z+'</option>').join('');
  $('metal').value=s.id;$('zi').max=m.ids.length-1;
  $('zmin').textContent=sets[m.ids[0]].z;$('zmax').textContent=sets[m.ids.at(-1)].z;
@@ -72,11 +82,12 @@ function render(){
   spark(i)
  }
  $('tablewrap').hidden=!pinned.length;
- if(pinned.length)$('detail').innerHTML='<thead><tr><th>模型</th><th>星族年龄</th><th>Z</th><th>初始质量</th><th>Mᵤᵥ</th><th>log Q(H)</th><th>log ξᵢₒₙ</th><th>βᵤᵥ</th><th></th></tr></thead><tbody>'+list.map((o,i)=>'<tr><td><i class="swatch" style="--k:'+o.color+'"></i>　'+nameOf(o)+' · '+(o.sf==='s'?'瞬时':'持续')+'</td><td>'+atAge(o.age)+'</td><td>'+metalOf(o)+'</td><td>'+massLabel(o.mass)+'</td>'+o.m.slice(0,4).map(x=>'<td>'+fmt(x)+'</td>').join('')+'<td>'+(i?'<button data-del="'+(i-1)+'" aria-label="移除对比">'+icon('x')+'</button>':'当前')+'</td></tr>').join('')+'</tbody>';
- $('foot').innerHTML='<i>'+icon('info')+'</i>'+(active.id[0]==='p'?'BPASS · hoki 1.7.1':'BC03 (2016) · MILES')+'　/　恒星本征光谱'+(z?'　/　仅平移波长，z = '+z:'　/　静止系')+(active.sf==='c'?'　/　SFR = '+(10**(active.mass-6)/active.age).toPrecision(3)+' M☉ yr⁻¹':'');
+ if(pinned.length)$('detail').innerHTML='<thead><tr><th>模型</th><th>IMF</th><th>星族年龄</th><th>Z</th><th>初始质量</th><th>Mᵤᵥ</th><th>log Q(H)</th><th>log ξᵢₒₙ</th><th>βᵤᵥ</th><th></th></tr></thead><tbody>'+list.map((o,i)=>'<tr><td><i class="swatch" style="--k:'+o.color+'"></i>　'+nameOf(o)+' · '+(o.sf==='s'?'瞬时':'持续')+'</td><td>'+modelOf(o).imf+'</td><td>'+atAge(o.age)+'</td><td>'+metalOf(o)+'</td><td>'+massLabel(o.mass)+'</td>'+o.m.slice(0,4).map(x=>'<td>'+fmt(x)+'</td>').join('')+'<td>'+(i?'<button data-del="'+(i-1)+'" aria-label="移除对比">'+icon('x')+'</button>':'当前')+'</td></tr>').join('')+'</tbody>';
+ $('foot').innerHTML='<i>'+icon('info')+'</i>'+modelOf(active).source+' · '+modelOf(active).imf+'　/　恒星本征光谱'+(z?'　/　仅平移波长，z = '+z:'　/　静止系')+(active.sf==='c'?'　/　SFR = '+(10**(active.mass-6)/active.age).toPrecision(3)+' M☉ yr⁻¹':'');
  let notes=[];
  if(z>0&&list.some(o=>o.age>ageLimit(z)))notes.push('部分星族的年龄超过 z = '+z+' 时的估计宇宙年龄（'+atAge(ageLimit(z))+'），请调整年龄或红移。');
- if(list.some(o=>o.id[0]!==active.id[0]))notes.push('跨模型比较时，IMF 与恒星演化模型同时变化，光谱差异不能仅归因于双星作用。');
+ if(list.some(o=>o.id[0]!==active.id[0]))notes.push('跨模型比较时，演化轨迹、光谱库和 IMF 可能同时变化，光谱差异不能仅归因于双星作用。');
+ if(list.some(o=>modelOf(o).key==='ps'))notes.push('Salpeter 使用 FSPS 收录的 BPASS v2.2 光谱。与其他 BPASS 配置对照时，版本和波长采样也有差异。');
  if(view==='age'&&pinned.some(o=>o.id===active.id&&o.mass===active.mass&&o.sf===active.sf))notes.push('参数只相差年龄时，演化曲线重合，圆点对应各自选定的年龄。');
  $('warn').hidden=!notes.length;$('warn').textContent=notes.join(' ');
  hover=null;drag=null;draw(); window.updateReading?.()
@@ -84,13 +95,13 @@ function render(){
 async function refresh(){
  const n=++token;updateForm();
  if(!sets[s.id].data){
-  busy=true;$('pin').disabled=$('export').disabled=true;$('retry').hidden=true;
+  busy=true;$('stats').setAttribute('aria-busy','true');$('pin').disabled=$('export').disabled=true;$('retry').hidden=true;
   $('pending').firstElementChild.textContent='正在读取星族网格…';$('pending').hidden=false;
   try{await getGrid(s.id)}
   catch(e){if(n===token){$('pending').firstElementChild.textContent='模型网格读取失败';$('retry').hidden=false}return}
  }
  if(n!==token)return;
- active=make(s,PALETTE[0]);busy=false;$('pending').hidden=true;$('pin').disabled=$('export').disabled=false;render();
+ active=make(s,PALETTE[0]);busy=false;$('stats').removeAttribute('aria-busy');$('pending').hidden=true;$('pin').disabled=$('export').disabled=false;render();
 }
 function num(id,min,max,fn){
  const el=$(id);
@@ -104,12 +115,18 @@ num('ageN',1,13800,v=>s.age=v);num('massN',3,12,v=>s.mass=v);num('redN',0,20,v=>
 $('age').oninput=e=>{s.age=+(13800**(e.target.value/1000)).toPrecision(3);refresh()};
 $('mass').oninput=e=>{s.mass=+e.target.value;refresh()};$('red').oninput=e=>{z=+e.target.value;refresh()};
 $('zi').oninput=e=>{s.id=modelOf(s).ids[e.target.value];refresh()};$('metal').onchange=e=>{s.id=e.target.value;refresh()};
-$('model').onchange=e=>{
- const old=metalOf(s),ids=Model[e.target.value].ids;
- s.id=ids.reduce((a,b)=>Math.abs(log(sets[a].z/old))<=Math.abs(log(sets[b].z/old))?a:b);
- if(old!==metalOf(s))notify('已切换到可用的金属丰度 Z = '+metalOf(s));refresh()
-};
-$('reset').onclick=()=>{Object.assign(s,initial);z=0;mode='e';band='all';metric=0;zoom=null;view='sed';$('lines').checked=$('logy').checked=true;refresh();if(pinned.length)notify('已重置当前星族，保留对比曲线')};
+const lastIMF={b:'b',p:'p'};
+function changeIMF(key){
+ const old=metalOf(s);
+ lastIMF[s.id[0]]=modelOf(s).key;
+ s.id=nearestZ(key,old);
+ lastIMF[s.id[0]]=key;
+ if(old!==metalOf(s))notify('当前 IMF 没有 Z = '+old+'，已切换至 Z = '+metalOf(s));
+ refresh()
+}
+$('model').onchange=e=>changeIMF(lastIMF[e.target.value]);
+$('imf').onchange=e=>changeIMF(e.target.value);
+$('reset').onclick=()=>{Object.assign(s,initial);Object.assign(lastIMF,{b:'b',p:'p'});z=0;mode='e';band='all';metric=0;zoom=null;view='sed';$('lines').checked=$('logy').checked=true;refresh();if(pinned.length)notify('已重置当前星族，保留对比曲线')};
 $('pin').onclick=()=>{
  if(busy||!active)return;
  if(pinned.length>=3){notify('最多保留三条对比曲线，请先移除一条');return}
@@ -134,7 +151,7 @@ document.addEventListener('click',e=>{
  if(b===$('export')){menu($('exports').hidden);return}menu(false);
  if(!b)return;
  if(d.sf){s.sf=d.sf;refresh()}
- if(d.stat)switchView('age',+d.stat);
+ if(d.stat&&!busy)switchView('age',+d.stat);
  if(d.tab)switchView(d.tab);
  if(d.del){pinned.splice(+d.del,1);render()}
  if(d.band){band=d.band;zoom=null;selectButtons('band',band);draw();window.updateReading?.()}
@@ -326,7 +343,7 @@ function draw(hi=false){
    list.forEach((o,i)=>{
     const v=age?synth(o,value).m[metric]:pts[i][loc(pts[i])][1],yp=py(v);
     if(isFinite(yp)&&yp>=top&&yp<=bottom){dot(c,xp,yp,5,o.color);dot(c,xp,yp,2.5,'#0b1729')}
-    tip+='<div class="tiprow"><b style="color:'+o.color+'">'+(i?'对比 '+i:'当前')+' · '+nameOf(o)+'</b><span>'+(age?fmt(v):v.toExponential(3))+'</span></div>'
+    tip+='<div class="tiprow"><b style="color:'+o.color+'">'+(i?'对比 '+i:'当前')+' · '+modelOf(o).short+'</b><span>'+(age?fmt(v):v.toExponential(3))+'</span></div>'
    });
    const el=$('tip');el.innerHTML=tip;el.hidden=false;
    el.style.left=clamp(xp+16+el.offsetWidth>w?xp-el.offsetWidth-15:xp+16,0,w-el.offsetWidth)+'px';
@@ -365,20 +382,23 @@ function give(blob,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
 }
 function save(type){
- const list=all(),base='SPS_'+nameOf(active)+'_Z'+metalOf(active)+'_'+active.age+'Myr_';
+ const list=all(),base='SPS_'+nameOf(active)+'_'+modelOf(active).imf+'_Z'+metalOf(active)+'_'+active.age+'Myr_';
  if(type==='pic'){
   hover=null;draw(true);
   const w=graph.width,h=graph.height,cvs=document.createElement('canvas');
   cvs.width=Math.max(w+120,1480);cvs.height=h+260+list.length*62;
   const c=cvs.getContext('2d');c.fillStyle='#101929';c.fillRect(0,0,cvs.width,cvs.height);
   c.fillStyle='#eff5ff';c.font='bold 52px Arial';c.fillText('SPS Lab   /   '+(view==='age'?'星族演化':'光谱能量分布'),60,85);
-  c.font='38px Arial';list.forEach((o,i)=>{c.fillStyle=o.color;c.fillText(info(o),60,158+i*62)});
+  c.font='38px Arial';list.forEach((o,i)=>{c.fillStyle=o.color;c.fillText(info(o),60,158+i*62,cvs.width-120)});
   c.drawImage(graph,(cvs.width-w)/2,160+list.length*62);
   c.fillStyle='#b0c4d8';c.font='32px Arial';c.fillText('Intrinsic stellar emission   ·   '+(view==='age'?'Age evolution':'Wavelength shift z = '+z),60,cvs.height-40);
   cvs.toBlob(b=>give(b,base+view+'.png'),'image/png');draw();return
  }
- const cols=['series','model','IMF','SFH','Z','log10_Mformed_Msun','selected_age_Myr','wavelength_redshift'];
- const root=(o,i)=>[i,nameOf(o),modelOf(o).imf,o.sf==='s'?'SSP':'constant_SFR',metalOf(o),o.mass,o.age,z];
+ give(new Blob([exportCSV(type,list,z)],{type:'text/csv;charset=utf-8'}),base+type+'.csv')
+}
+function exportCSV(type,list,z){
+ const cols=['series','model','IMF','SFH','Z','log10_Mformed_Msun','selected_age_Myr','wavelength_redshift','model_version','IMF_lower_Msun','IMF_upper_Msun','IMF_alpha2_broken'];
+ const root=(o,i)=>[i,nameOf(o),modelOf(o).imf,o.sf==='s'?'SSP':'constant_SFR',metalOf(o),o.mass,o.age,z,modelOf(o).source,0.1,modelOf(o).limit,modelOf(o).slope??''];
  const out=[];
  if(type==='spec'){
   out.push([...cols,'lambda_rest_A','lambda_obs_A','Llambda_erg_s-1_A-1','Lnu_erg_s-1_Hz-1','lambda_Llambda_erg_s-1']);
@@ -387,7 +407,7 @@ function save(type){
   out.push([...cols,'age_Myr',...MET.map(x=>x[5])]);
   list.forEach((o,i)=>(type==='info'?[{t:o.age,m:o.m}]:series(o)).forEach(p=>out.push([...root(o,i),p.t,...p.m.map(v=>isFinite(v)?v:'')])))
  }
- give(new Blob([out.map(a=>a.join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}),base+type+'.csv')
+ return out.map(a=>a.join(',')).join('\r\n')+'\r\n'
 }
 const ro=new ResizeObserver(()=>{sky();if(active){hover=null;draw();for(let i=0;i<4;i++)spark(i)}});
 ro.observe($('plot'));ro.observe($('stars'));ro.observe($('mini0'));sky();refresh();

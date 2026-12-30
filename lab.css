@@ -31,5 +31,31 @@ summary::-webkit-details-marker{display:none}
 @media(max-width:1000px){.quickBtns{gap:5px;flex-wrap:wrap}.quick{max-width:345px}.quickBtns button,#restore{font-size:.82rem;padding:5px 9px}.intro{padding:14px}.readgrid{gap:9px}}
 @media(max-width:800px){main.wrap{--gap:13px;padding-top:13px}.qLabel{gap:6px}.introText p{font-size:.88rem}.quick{flex-shrink:1}.ask{width:15px;height:15px}.charttitle h2{font-size:1.1rem}.reading{padding:17px}.context{display:block}.context strong{margin-right:8px}.nav{gap:7px}.stathead:after{display:none}}
 @media(max-width:700px){.intro{align-items:stretch;flex-direction:column;gap:11px}.quick{max-width:none}.quickTitle{display:none}.quickBtns{gap:7px}.introText p{max-width:32em;font-size:.87rem}.introText h1{font-size:1.25rem}.readgrid{grid-template-columns:1fr}.readHead{align-items:flex-start;flex-direction:column;gap:5px}.intro:after{background:linear-gradient(95deg,#0d2139e8,#0f213681 74%,#10192b44)}}
-@media(max-width:565px){.charttitle{gap:6px}#frameTag{font-size:.72rem;padding:2px 4px}.fieldSet label{font-size:.82rem}.qLabel{gap:4px}.stathead:after{display:none}.ask{font-size:.66rem;width:14px;height:14px}.controls .fieldset:nth-child(3) #ageN{width:45px}.charttitle h2{font-size:1.02rem}.fieldset .val #massN{width:43px}.introText p{line-height:1.45}.quickBtns button,#restore{flex:1;font-size:.78rem;padding:6px 5px}.qLabel label{white-space:nowrap}.reading{padding:14px}.readgrid summary{font-size:.9rem}.form{column-gap:13px}#warn,.context{font-size:.85rem}.intro{padding:13px}}
-@media(max-width:425px){.fieldset:not(.full) .between:first-child{align-items:stretch;flex-direction:column;gap:5px}.form .fieldset .val{justify-content:space-between}.fieldset .val input,.controls .fieldset:nth-child(3) #ageN,.fieldset .val #massN,.fieldset .val #redN{flex:1;text-align:left;width:1px;padding:0 9px}.sel select{width:100%;text-align:left;padding-left:9px}.val span{padding-right:4px}.quickBtns{gap:3px}#frameTag{display:none}.quickBtns button,#restore{padding:3px;min-height:31px}.ticks{font-size:.73rem}.form{gap:10px}.statnum{font-size:1.26rem}}
+@media(max-width:565px){.charttitle{gap:6px}#frameTag{font-size:.72rem;padding:2px 4px}.fieldSet label{font-size:.82rem}.qLabel{gap:4px}.stathead:after{display:none}.ask{font-size:.66rem;width:14px;height:14px}.controls .fieldset #ageN{width:45px}.charttitle h2{font-size:1.02rem}.fieldset .val #massN{width:43px}.introText p{line-height:1.45}.quickBtns button,#restore{flex:1;font-size:.78rem;padding:6px 5px}.qLabel label{white-space:nowrap}.reading{padding:14px}.readgrid summary{font-size:.9rem}.form{column-gap:13px}#warn,.context{font-size:.85rem}.intro{padding:13px}}
+@media(max-width:425px){.fieldset:not(.full) .between:first-child{align-items:stretch;flex-direction:column;gap:5px}.form .fieldset .val{justify-content:space-between}.fieldset .val input,.controls .fieldset #ageN,.fieldset .val #massN,.fieldset .val #redN{flex:1;text-align:left;width:1px;padding:0 9px}.sel select{width:100%;text-align:left;padding-left:9px}.val span{padding-right:4px}.quickBtns{gap:3px}#frameTag{display:none}.quickBtns button,#restore{padding:3px;min-height:31px}.ticks{font-size:.73rem}.form{gap:10px}.statnum{font-size:1.26rem}}
+
+/* Model and independent IMF selection */
+.imfField .imfSelect{margin:7px 0 4px;height:38px;border-color:#335772;background:#102338}
+.imfField .imfSelect:focus-within,.imfField .imfSelect:hover{border-color:#52cfe3}
+.imfField #imf{color:#89eafa;font-size:.925rem;padding:0 26px 0 11px;min-width:0;font-weight:500}
+#imfCount,#imfInfo{font-size:.78rem;line-height:1.45;color:#9bafc9}
+#imfInfo{white-space:normal;padding-left:1px}
+#imfCount{color:#a4c9e2}
+#imf option{color:var(--light);background:var(--panel)}
+#modeltext{gap:3px}.modelbox{height:56px;margin-top:7px}
+.form{padding:13px 0;gap:13px}
+.quickBtns{flex-wrap:wrap}.quick{max-width:54%}
+.quickBtns button[data-example=imf]{border-color:#3f8da4;color:#83ebfb;background:#123347}
+.quickBtns button[data-example=imf]:is(:hover,.running){border-color:#70eaff;background:#145269;color:#cffaff}
+.key{line-height:1.45}.tablewrap td:nth-child(2){color:#bdd9ef}
+#tip{max-width:100%}
+@media(max-height:870px) and (min-width:801px){.form{gap:9px;padding:10px 0}.imfField .imfSelect{height:33px;margin:5px 0 2px}.modelbox{height:50px;margin-top:5px}.controlfoot{padding:10px 0 13px}}
+@media(max-width:1100px){.imfField #imf{font-size:.85rem;padding-left:8px}.quickBtns{gap:6px}.quickBtns button,#restore{padding:6px 8px}}
+@media(max-width:800px){.form{gap:12px 16px}.form .imfField{grid-column:1/-1;grid-row:2}.imfField .imfSelect{height:35px}.form .modelbox{height:51px}#imfInfo{font-size:.77rem}.quick{max-width:47%}}
+@media(max-width:700px){.quick{max-width:none}.quickBtns button,#restore{flex:auto}.quickBtns{gap:5px}.introText p{font-size:.84rem}}
+@media(max-width:565px){.form{gap:11px 13px}.quickBtns button,#restore{font-size:.78rem;padding:4px 6px}.controls .fieldset #ageN{width:45px}.key{line-height:1.5}#tip{font-size:.72rem}.tiprow{gap:6px}}
+@media(max-width:425px){.quickBtns button,#restore{font-size:.76rem;padding:4px 3px}.form{column-gap:10px}.form .imfField{width:100%}#imfCount{font-size:.72rem}.form .fieldset .val #ageN{width:1px;flex:1}.quickBtns{gap:3px}}
+
+.stats[aria-busy=true] .statnum,.stats[aria-busy=true] canvas{visibility:hidden}
+.stats[aria-busy=true] .stat{pointer-events:none}
+@media(max-width:700px){.intro:after{background:linear-gradient(95deg,#0d2139ef 3%,#0e2136bf 68%,#10192b88)}.key{font-size:.76rem}}

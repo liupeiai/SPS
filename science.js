@@ -3,16 +3,56 @@ const LSUN=3.828e33, CAA=2.99792458e18, W=GRID.wave, N=W.length, COLS=N+4;
 const sets=GRID.sets, cache=new Map(), log=Math.log10, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fitWindows=[[1268,1284],[1309,1316],[1342,1371],[1407,1515],[1562,1583],[1677,1740],[1760,1833],[1866,1890],[1930,1950],[2400,2580]];
 const betaWindows=fitWindows.map(([a,b])=>W.map((x,i)=>x>=a&&x<=b?i:-1).filter(i=>i>=0));
-const Model={b:{label:'BC03',qual:'单星',imf:'Kroupa IMF',ids:['b0','b1','b2','b3','b4','b5','b6']},p:{label:'BPASS',qual:'双星',imf:'imf135_300',ids:['p0','p1']}};
+// One entry per independent SSP calculation. "ids" index the Z grid for that IMF.
+const families = {
+ b:{label:'BC03',qual:'单星',imfs:['b','bc','bs']},
+ p:{label:'BPASS',qual:'双星',imfs:['p','p135_100','p100_300','p100_100','p170_300','p170_100','pchab_300','pchab_100','ps']}
+};
+const Model={};
+function addIMF(key, imf, label, short, limit, note, slope=null){
+ const family=families[key[0]],ids=GRID.tables[key];
+ const source=key==='ps'?'BPASS v2.2 · FSPS':key[0]==='p'?'BPASS v2.2.1':'BC03 (2016) · MILES';
+ Model[key]={...family,key,imf,title:label,short,limit,note,slope,source,ids};
+ for(const id of ids)sets[id].ages=GRID.ages[key[0]];
+}
+addIMF('b','Kroupa','Kroupa','Kroupa',100,'分段幂律，低质量端较平缓。');
+addIMF('bc','Chabrier','Chabrier','Chabrier',100,'低质量端近似对数正态，高质量端为幂律。');
+addIMF('bs','Salpeter','Salpeter','Salpeter',100,'单一幂律，α = 2.35。');
+for(const upper of [100,300]){
+ for(const [id,alpha] of [['100',2],['135',2.35],['170',2.7]]){
+  const key=id==='135'&&upper===300?'p':'p'+id+'_'+upper;
+  const power=alpha.toFixed(2);
+  addIMF(key,'imf'+id+'_'+upper,'分段幂律 α₂ = '+power+' · '+upper+' M☉','α₂='+power+' ('+upper+' M☉)',upper,
+    '0.5 M☉ 以下 α₁ = 1.30，以上 α₂ = '+power+'。',alpha);
+ }
+ addIMF('pchab_'+upper,'imf_chab'+upper,'Chabrier · '+upper+' M☉','Chabrier ('+upper+' M☉)',upper,
+   '低质量端逐渐转平，高质量端为幂律。');
+}
+addIMF('ps','imf135all_100','Salpeter · 100 M☉ (v2.2)','Salpeter (100 M☉)',100,'全质量段 α = 2.35，采用 v2.2 网格。');
+const modelOf=o=>Model[sets[o.id].imf];
+function nearestZ(key,z){
+ return Model[key].ids.reduce((a,b)=>Math.abs(log(sets[a].z/z))<=Math.abs(log(sets[b].z/z))?a:b)
+}
+function unpackGrid(id,data){
+ const desc=sets[id],size=desc.ages.length*COLS,offset=(desc.offset||0)*size;
+ if(data.length!==size*(desc.count||1))throw Error('网格长度有误');
+ return data.subarray(offset,offset+size)
+}
 async function getGrid(id){
- if(cache.has(id))return cache.get(id);
- const q=fetch('data/'+id+'.bin').then(async r=>{
+ const desc=sets[id],file=desc.file||id;
+ if(desc.data)return desc.data;
+ if(!cache.has(file)){
+  const task=fetch('data/'+file+'.bin').then(async r=>{
    if(!r.ok)throw Error('数据读取失败');
    const data=new Float32Array(await r.arrayBuffer());
-   if(data.length!==sets[id].ages.length*COLS)throw Error('网格长度有误');
-   sets[id].data=data;return data
- }).catch(err=>{cache.delete(id);throw err});
- cache.set(id,q);return q
+   unpackGrid(id,data);
+   return data
+  }).catch(err=>{cache.delete(file);throw err});
+  cache.set(file,task)
+ }
+ const block=await cache.get(file);
+ desc.data=unpackGrid(id,block);
+ return desc.data
 }
 // Flux density is linear in log age. Integrate its two interpolation weights exactly in linear time.
 function weights(ages,t,csf){
