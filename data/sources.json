@@ -57,8 +57,57 @@
     "sha256": "90895928e1ceacb5761ebaaa95d7ebd2185aca563ce85c7d2e68f7de4ad2a845"
   },
   "ps": {
-    "filename": "bpass_v2.2_salpeter100.ssp.bin",
-    "source": "https://github.com/cconroy20/fsps/tree/20f72d84a47ecb579cced3665b761c4b03b5ef66/ISOCHRONES/BPASS",
-    "sha256": "d28df84a46e2620ff1b3dabe8eedc2b84198076dac4b6a7b54d5fe3edbac782e"
+    "filename": "bpass_v2.2.1_imf135all_100.tar.gz",
+    "source": "https://heloises.github.io/hoki/quick_start.html",
+    "sha256": "f603c50091c1b9cabbf1a4d9fb8cea3f9b81485a76c642ca2a7b2bf8afe28491",
+    "role": "BPASS v2.2.1 binary spectra-bin-imf135all_100.z*.dat.gz, 13 metallicities, 0.1-100 Msun Salpeter"
+  },
+  "bt": {
+    "filename": "BC03_miles_TopHeavyIMF.tgz",
+    "source": "https://www.bruzual.org/bc03/Updated_version_2016/",
+    "sha256": "1c4e54b56edf6888487290a2ec4aa666ba3ccf5a299598ce91103e75f25139ca",
+    "role": "GALAXEV THIMF hr_xmilesi SSP, 6 metallicities. Single segment x=0, dN/dM proportional to 1/M from 0.1 to 100 Msun."
+  },
+  "bsk": {
+    "filename": "bc03-2016-Stelib_kroupa-0.1,100.hdf5",
+    "release": 28,
+    "sha256": "248cb1befbf13adec1dd2ff21b244309aca6ebaee250f616452047d8e4d1a873"
+  },
+  "bsc": {
+    "filename": "bc03-2016-Stelib_chabrier-0.1,100.hdf5",
+    "release": 27,
+    "sha256": "de78c0a7bea05e0b2288337d7a1becfd7ec8bc00d6aaa73b279bf0db52c89055"
+  },
+  "bss": {
+    "filename": "bc03-2016-Stelib_salpeter-0.1,100.hdf5",
+    "release": 29,
+    "sha256": "48da58525bd6e78069e97b756d7cc3aa7544d5fae9b7a8ac50b6c0be5a78310e"
+  },
+  "bst": {
+    "filename": "BC03_stelib_TopHeavyIMF.tgz",
+    "source": "https://www.bruzual.org/bc03/Updated_version_2016/",
+    "sha256": "490a93f5371599415fb109924c8216b1bdc23d13106a58a059abd3037f64d6fd",
+    "role": "GALAXEV THIMF hr_stelib SSP, 6 metallicities. Single segment x=0, dN/dM proportional to 1/M from 0.1 to 100 Msun."
+  },
+  "blk": {
+    "filename": "bc03-2016-BaSeL_kroupa-0.1,100.hdf5",
+    "release": 22,
+    "sha256": "e84caf944ddbf3720688b954701d02510c921bc4947af823d26958bcadcb4d33"
+  },
+  "blc": {
+    "filename": "bc03-2016-BaSeL_chabrier-0.1,100.hdf5",
+    "release": 21,
+    "sha256": "935512aad0394a75061b02594fe8b5df8cac9509e1332e638d5d035befecb40a"
+  },
+  "bls": {
+    "filename": "bc03-2016-BaSeL_salpeter-0.1,100.hdf5",
+    "release": 23,
+    "sha256": "49ca9712df1652d82b94bcb27f8797549496928726ea79e7550cfc40892ea87d"
+  },
+  "blt": {
+    "filename": "BC03_basel_TopHeavyIMF.tgz",
+    "source": "https://www.bruzual.org/bc03/Updated_version_2016/",
+    "sha256": "136d8bf0ff147a5a1adf1255ed34cba5bb36c90e53a518ae4f5a0c16e83634bb",
+    "role": "GALAXEV THIMF lr_BaSeL SSP, 6 metallicities. Single segment x=0, dN/dM proportional to 1/M from 0.1 to 100 Msun."
   }
 }

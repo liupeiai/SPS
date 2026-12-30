@@ -3,21 +3,32 @@ const LSUN=3.828e33, CAA=2.99792458e18, W=GRID.wave, N=W.length, COLS=N+4;
 const sets=GRID.sets, cache=new Map(), log=Math.log10, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fitWindows=[[1268,1284],[1309,1316],[1342,1371],[1407,1515],[1562,1583],[1677,1740],[1760,1833],[1866,1890],[1930,1950],[2400,2580]];
 const betaWindows=fitWindows.map(([a,b])=>W.map((x,i)=>x>=a&&x<=b?i:-1).filter(i=>i>=0));
-// One entry per independent SSP calculation. "ids" index the Z grid for that IMF.
+// Each key resolves one library + IMF. Only published combinations are listed.
 const families = {
- b:{label:'BC03',qual:'单星',imfs:['b','bc','bs']},
- p:{label:'BPASS',qual:'双星',imfs:['p','p135_100','p100_300','p100_100','p170_300','p170_100','pchab_300','pchab_100','ps']}
+ b:{label:'BC03',qual:'单星',libs:['MILES','STELIB','BaSeL']},
+ p:{label:'BPASS',qual:'双星',libs:['BPASS']}
+};
+const libraries={
+ MILES:{title:'MILES',imfs:['b','bc','bs','bt']},
+ STELIB:{title:'STELIB',imfs:['bsk','bsc','bss','bst']},
+ BaSeL:{title:'BaSeL',imfs:['blk','blc','bls','blt']},
+ BPASS:{title:'BPASS 内置复合库',imfs:['p','p135_100','p100_300','p100_100','p170_300','p170_100','pchab_300','pchab_100','ps']}
 };
 const Model={};
-function addIMF(key, imf, label, short, limit, note, slope=null){
+function addIMF(key, imf, title, short, limit, note, slope=null, single=null){
  const family=families[key[0]],ids=GRID.tables[key];
- const source=key==='ps'?'BPASS v2.2 · FSPS':key[0]==='p'?'BPASS v2.2.1':'BC03 (2016) · MILES';
- Model[key]={...family,key,imf,title:label,short,limit,note,slope,source,ids};
+ const library=family.libs.find(lib=>libraries[lib].imfs.includes(key));
+ const source=key[0]==='p'?'BPASS v2.2.1':'BC03 (2016) · '+library;
+ Model[key]={...family,key,library,imfs:libraries[library].imfs,imf,title,short,limit,note,slope,single,source,ids};
  for(const id of ids)sets[id].ages=GRID.ages[key[0]];
 }
-addIMF('b','Kroupa','Kroupa','Kroupa',100,'分段幂律，低质量端较平缓。');
-addIMF('bc','Chabrier','Chabrier','Chabrier',100,'低质量端近似对数正态，高质量端为幂律。');
-addIMF('bs','Salpeter','Salpeter','Salpeter',100,'单一幂律，α = 2.35。');
+for(const lib of families.b.libs){
+ const [k,c,s,t]=libraries[lib].imfs;
+ addIMF(k,'Kroupa','Kroupa','Kroupa',100,'分段幂律，低质量端较平缓。');
+ addIMF(c,'Chabrier','Chabrier','Chabrier',100,'低质量端近似对数正态，高质量端为幂律。');
+ addIMF(s,'Salpeter','Salpeter · α = 2.35','Salpeter',100,'全质量段为单一幂律，α = 2.35。',null,2.35);
+ addIMF(t,'Top-heavy','Top-heavy · α = 1.00','Top-heavy',100,'全质量段 α = 1.00，每个等宽的对数质量区间内恒星数相同。',null,1);
+}
 for(const upper of [100,300]){
  for(const [id,alpha] of [['100',2],['135',2.35],['170',2.7]]){
   const key=id==='135'&&upper===300?'p':'p'+id+'_'+upper;
@@ -28,8 +39,11 @@ for(const upper of [100,300]){
  addIMF('pchab_'+upper,'imf_chab'+upper,'Chabrier · '+upper+' M☉','Chabrier ('+upper+' M☉)',upper,
    '低质量端逐渐转平，高质量端为幂律。');
 }
-addIMF('ps','imf135all_100','Salpeter · 100 M☉ (v2.2)','Salpeter (100 M☉)',100,'全质量段 α = 2.35，采用 v2.2 网格。');
+addIMF('ps','imf135all_100','Salpeter · 100 M☉','Salpeter (100 M☉)',100,'全质量段 α = 2.35，低质量端也沿用同一斜率。',null,2.35);
 const modelOf=o=>Model[sets[o.id].imf];
+function keyForLibrary(m,library){
+ return libraries[library].imfs.find(k=>Model[k].imf===m.imf)
+}
 function nearestZ(key,z){
  return Model[key].ids.reduce((a,b)=>Math.abs(log(sets[a].z/z))<=Math.abs(log(sets[b].z/z))?a:b)
 }

@@ -38,21 +38,30 @@ function sup(x){return String(x).split('').map(c=>c==='-'?'⁻':'⁰¹²³⁴⁵
 function fmt(x){return !Number.isFinite(x)?'—':x.toFixed(2).replace('-','−')}
 const massLabel=x=>Number.isInteger(x)?'10'+sup(x)+' M☉':(10**(x%1)).toFixed(2)+'×10'+sup(Math.floor(x))+' M☉';
 const nameOf=o=>modelOf(o).label,metalOf=o=>sets[o.id].z;
-function info(o,short=false){return nameOf(o)+' · '+modelOf(o).short+' · '+(o.sf==='s'?'瞬时':'持续')+(view==='sed'?' · '+atAge(o.age):'')+' · Z = '+metalOf(o)+(short?'':' · '+massLabel(o.mass))}
+const curveName=o=>nameOf(o)+(o.id[0]==='b'?' '+modelOf(o).library:' v2.2.1');
+function info(o,short=false){return curveName(o)+' · '+modelOf(o).short+' · '+(o.sf==='s'?'瞬时':'持续')+(view==='sed'?' · '+atAge(o.age):'')+' · Z = '+metalOf(o)+(short?'':' · '+massLabel(o.mass))}
 function notify(msg){clearTimeout(timer);$('toast').textContent=msg;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,2900)}
 function selectButtons(key,v){$$('[data-'+key+']').forEach(b=>{let on=b.dataset[key]===v;b.classList.toggle(key==='tab'?'active':'on',on);b.setAttribute('aria-pressed',String(on))})}
 function updateForm(){
  const m=modelOf(s);
  $('model').value=s.id[0];
- $('modeltext').innerHTML='<b>'+m.label+' <em>'+m.qual+'</em></b><span>'+(s.id[0]==='b'?'MILES · 2016':m.key==='ps'?'v2.2 · FSPS':'v2.2.1')+'</span>';
- const select=$('imf');
- if(select.dataset.family!==s.id[0]){
+ $('modeltext').innerHTML='<b>'+m.label+' <em>'+m.qual+'</em></b><span>'+(s.id[0]==='b'?'2016 更新版':'v2.2.1')+'</span>';
+ const lib=$('library'),select=$('imf'),fixed=m.libs.length===1;
+ if(lib.dataset.family!==s.id[0]){
+  lib.replaceChildren(...m.libs.map(k=>new Option(libraries[k].title,k)));
+  lib.dataset.family=s.id[0];
+  lib.disabled=fixed;
+  $('compareLib').hidden=fixed;
+  $('libFixed').hidden=!fixed;
+ }
+ lib.value=m.library;
+ if(select.dataset.library!==m.library){
   select.replaceChildren(...m.imfs.map(key=>new Option(Model[key].title,key)));
-  select.dataset.family=s.id[0]
+  select.dataset.library=m.library
  }
  select.value=m.key;
  $('imfCount').textContent=m.imfs.length+' 种可选';
- $('imfInfo').textContent=(s.id[0]==='p'?m.imf+'  ·  ':'')+'0.1–'+m.limit+' M☉';
+ $('imfInfo').textContent=(s.id[0]==='p'?m.imf+'  ·  ':'')+'0.1–'+m.limit+' M☉ · '+m.ids.length+' 档 Z';
  $('imfInfo').title=m.note;
  $('metal').innerHTML=m.ids.map(k=>'<option value="'+k+'">'+sets[k].z+'</option>').join('');
  $('metal').value=s.id;$('zi').max=m.ids.length-1;
@@ -82,12 +91,12 @@ function render(){
   spark(i)
  }
  $('tablewrap').hidden=!pinned.length;
- if(pinned.length)$('detail').innerHTML='<thead><tr><th>模型</th><th>IMF</th><th>星族年龄</th><th>Z</th><th>初始质量</th><th>Mᵤᵥ</th><th>log Q(H)</th><th>log ξᵢₒₙ</th><th>βᵤᵥ</th><th></th></tr></thead><tbody>'+list.map((o,i)=>'<tr><td><i class="swatch" style="--k:'+o.color+'"></i>　'+nameOf(o)+' · '+(o.sf==='s'?'瞬时':'持续')+'</td><td>'+modelOf(o).imf+'</td><td>'+atAge(o.age)+'</td><td>'+metalOf(o)+'</td><td>'+massLabel(o.mass)+'</td>'+o.m.slice(0,4).map(x=>'<td>'+fmt(x)+'</td>').join('')+'<td>'+(i?'<button data-del="'+(i-1)+'" aria-label="移除对比">'+icon('x')+'</button>':'当前')+'</td></tr>').join('')+'</tbody>';
+ if(pinned.length)$('detail').innerHTML='<thead><tr><th>模型</th><th>IMF</th><th>星族年龄</th><th>Z</th><th>初始质量</th><th>Mᵤᵥ</th><th>log Q(H)</th><th>log ξᵢₒₙ</th><th>βᵤᵥ</th><th></th></tr></thead><tbody>'+list.map((o,i)=>'<tr><td><i class="swatch" style="--k:'+o.color+'"></i>　'+curveName(o)+' · '+(o.sf==='s'?'瞬时':'持续')+'</td><td>'+modelOf(o).imf+'</td><td>'+atAge(o.age)+'</td><td>'+metalOf(o)+'</td><td>'+massLabel(o.mass)+'</td>'+o.m.slice(0,4).map(x=>'<td>'+fmt(x)+'</td>').join('')+'<td>'+(i?'<button data-del="'+(i-1)+'" aria-label="移除对比">'+icon('x')+'</button>':'当前')+'</td></tr>').join('')+'</tbody>';
  $('foot').innerHTML='<i>'+icon('info')+'</i>'+modelOf(active).source+' · '+modelOf(active).imf+'　/　恒星本征光谱'+(z?'　/　仅平移波长，z = '+z:'　/　静止系')+(active.sf==='c'?'　/　SFR = '+(10**(active.mass-6)/active.age).toPrecision(3)+' M☉ yr⁻¹':'');
  let notes=[];
  if(z>0&&list.some(o=>o.age>ageLimit(z)))notes.push('部分星族的年龄超过 z = '+z+' 时的估计宇宙年龄（'+atAge(ageLimit(z))+'），请调整年龄或红移。');
  if(list.some(o=>o.id[0]!==active.id[0]))notes.push('跨模型比较时，演化轨迹、光谱库和 IMF 可能同时变化，光谱差异不能仅归因于双星作用。');
- if(list.some(o=>modelOf(o).key==='ps'))notes.push('Salpeter 使用 FSPS 收录的 BPASS v2.2 光谱。与其他 BPASS 配置对照时，版本和波长采样也有差异。');
+ if(list.some(o=>metalOf(o)!==metalOf(active)))notes.push('曲线的金属丰度不同，请结合各自的 Z 解读差异。');
  if(view==='age'&&pinned.some(o=>o.id===active.id&&o.mass===active.mass&&o.sf===active.sf))notes.push('参数只相差年龄时，演化曲线重合，圆点对应各自选定的年龄。');
  $('warn').hidden=!notes.length;$('warn').textContent=notes.join(' ');
  hover=null;drag=null;draw(); window.updateReading?.()
@@ -125,6 +134,7 @@ function changeIMF(key){
  refresh()
 }
 $('model').onchange=e=>changeIMF(lastIMF[e.target.value]);
+$('library').onchange=e=>changeIMF(keyForLibrary(modelOf(s),e.target.value));
 $('imf').onchange=e=>changeIMF(e.target.value);
 $('reset').onclick=()=>{Object.assign(s,initial);Object.assign(lastIMF,{b:'b',p:'p'});z=0;mode='e';band='all';metric=0;zoom=null;view='sed';$('lines').checked=$('logy').checked=true;refresh();if(pinned.length)notify('已重置当前星族，保留对比曲线')};
 $('pin').onclick=()=>{
@@ -343,7 +353,7 @@ function draw(hi=false){
    list.forEach((o,i)=>{
     const v=age?synth(o,value).m[metric]:pts[i][loc(pts[i])][1],yp=py(v);
     if(isFinite(yp)&&yp>=top&&yp<=bottom){dot(c,xp,yp,5,o.color);dot(c,xp,yp,2.5,'#0b1729')}
-    tip+='<div class="tiprow"><b style="color:'+o.color+'">'+(i?'对比 '+i:'当前')+' · '+modelOf(o).short+'</b><span>'+(age?fmt(v):v.toExponential(3))+'</span></div>'
+    tip+='<div class="tiprow"><b style="color:'+o.color+'">'+(i?'对比 '+i:'当前')+' · '+(o.id[0]==='b'?modelOf(o).library+' ':'')+modelOf(o).short+'</b><span>'+(age?fmt(v):v.toExponential(3))+'</span></div>'
    });
    const el=$('tip');el.innerHTML=tip;el.hidden=false;
    el.style.left=clamp(xp+16+el.offsetWidth>w?xp-el.offsetWidth-15:xp+16,0,w-el.offsetWidth)+'px';
@@ -382,7 +392,7 @@ function give(blob,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
 }
 function save(type){
- const list=all(),base='SPS_'+nameOf(active)+'_'+modelOf(active).imf+'_Z'+metalOf(active)+'_'+active.age+'Myr_';
+ const list=all(),base='SPS_'+nameOf(active)+'_'+(active.id[0]==='b'?modelOf(active).library:'v2.2.1')+'_'+modelOf(active).imf+'_Z'+metalOf(active)+'_'+active.age+'Myr_';
  if(type==='pic'){
   hover=null;draw(true);
   const w=graph.width,h=graph.height,cvs=document.createElement('canvas');
@@ -397,8 +407,8 @@ function save(type){
  give(new Blob([exportCSV(type,list,z)],{type:'text/csv;charset=utf-8'}),base+type+'.csv')
 }
 function exportCSV(type,list,z){
- const cols=['series','model','IMF','SFH','Z','log10_Mformed_Msun','selected_age_Myr','wavelength_redshift','model_version','IMF_lower_Msun','IMF_upper_Msun','IMF_alpha2_broken'];
- const root=(o,i)=>[i,nameOf(o),modelOf(o).imf,o.sf==='s'?'SSP':'constant_SFR',metalOf(o),o.mass,o.age,z,modelOf(o).source,0.1,modelOf(o).limit,modelOf(o).slope??''];
+ const cols=['series','model','IMF','SFH','Z','log10_Mformed_Msun','selected_age_Myr','wavelength_redshift','model_version','IMF_lower_Msun','IMF_upper_Msun','IMF_alpha2_broken','spectral_library','IMF_alpha_single'];
+ const root=(o,i)=>[i,nameOf(o),modelOf(o).imf,o.sf==='s'?'SSP':'constant_SFR',metalOf(o),o.mass,o.age,z,modelOf(o).source,0.1,modelOf(o).limit,modelOf(o).slope??'',libraries[modelOf(o).library].title,modelOf(o).single??''];
  const out=[];
  if(type==='spec'){
   out.push([...cols,'lambda_rest_A','lambda_obs_A','Llambda_erg_s-1_A-1','Lnu_erg_s-1_Hz-1','lambda_Llambda_erg_s-1']);

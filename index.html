@@ -4,8 +4,8 @@
 <meta name="theme-color" content="#0a101d">
 <title>SPS Lab · 星族合成实验室 | liupeiai</title>
 <meta name="description" content="用 BC03 和 BPASS 星族模型探索紫外至近红外的光谱、绝对星等和电离光子产生率。支持 IMF 对比、年龄演化及 CSV 和 PNG 导出。">
-<link rel="stylesheet" href="style.css?v=imf1">
-<link rel="stylesheet" href="lab.css?v=imf1">
+<link rel="stylesheet" href="style.css?v=lib221a">
+<link rel="stylesheet" href="lab.css?v=lib221a">
 <link rel="icon" href="logo.svg">
 <link rel="preload" as="fetch" crossorigin href="data/b2.bin">
 </head>
@@ -21,7 +21,7 @@
  <section class="intro" aria-label="星族合成实验室">
   <canvas id="cosmos" aria-hidden="true"></canvas>
   <div class="introText"><h1>星族合成实验室</h1>
-  <p>切换初始质量函数，比较星族光谱与电离辐射。</p></div>
+  <p>选择光谱库和初始质量函数，比较星族光谱与电离辐射。</p></div>
   <div class="quick"><div class="quickTitle"><i data-i="layers"></i>快速实验<span id="demoStatus"></span></div>
    <div class="quickBtns"><button data-example="imf">IMF 对比</button><button data-example="age">年龄对比</button><button data-example="models">单星与双星</button><button data-example="sf">成星历史</button><button id="restore" hidden>退出示例</button></div>
   </div>
@@ -33,8 +33,13 @@
  <div class="fieldset full">
  <label for="model">合成模型</label>
  <div class="modelbox"><canvas id="stars" aria-hidden="true"></canvas>
- <div id="modeltext"><b>BC03 <em>单星</em></b><span>MILES · 2016</span></div><i data-i="down"></i>
+ <div id="modeltext"><b>BC03 <em>单星</em></b><span>2016 更新版</span></div><i data-i="down"></i>
  <select id="model"><option value="b">BC03 · 单星</option><option value="p">BPASS · 双星</option></select></div></div>
+ <div class="fieldset full libraryField">
+ <div class="between"><label for="library">恒星光谱库</label>
+ <button id="compareLib" data-example="library" type="button" title="固定当前 IMF 与其他参数，叠加三套光谱库">对比光谱库</button><span id="libFixed" hidden>模型内置</span></div>
+ <div class="selectbox libSelect"><select id="library"></select><i data-i="down"></i></div>
+ </div>
  <div class="fieldset full imfField">
  <div class="between"><label for="imf">初始质量函数 IMF</label><span id="imfCount"></span></div>
  <div class="selectbox imfSelect"><select id="imf" aria-describedby="imfInfo"></select><i data-i="down"></i></div>
@@ -117,20 +122,21 @@
 <h3>如何读取这张图</h3><p>代码仓库　<a href="https://github.com/liupeiai/SPS" target="_blank" rel="noopener noreferrer">liupeiai/SPS</a>。所有光谱计算和导出均在本地浏览器中完成。</p>
 <p>页面使用预计算的恒星光谱。选择星族参数后，按年龄插值，再乘以形成时的恒星总质量。点击「添加到对比」可保留当前曲线，继续调整参数。最多同时保留三组对照。</p>
 <div class="guideblock">想比较年龄的影响？先固定 10 Myr 的光谱，再把年龄改成 100 Myr，观察 912 Å 短波侧与 1500 Å 附近的亮度变化。可点击下方任意指标，查看它随星族年龄的变化。</div>
-<h3>选择初始质量函数（IMF）</h3>
-<p>IMF 描述刚形成的恒星如何分布在不同质量上。本页将幂律写成 dN/dM ∝ M<sup>−α</sup>。在相同总质量下，高质量端斜率 α₂ 越小，大质量恒星所占的比重通常越高。质量上限指单颗恒星的出生质量上限，左栏的初始质量是整个星族累计形成的质量。</p>
-<div class="guideblock">点击「IMF 对比」会保留当前模型、年龄、金属丰度、成星历史和总质量。BC03 比较三种 IMF。BPASS 保持质量上限不变，比较三种高质量端斜率。点击氢电离光子率卡片，可查看差异随年龄的变化。</div>
+<h3>选择光谱库与初始质量函数</h3>
+<p>光谱库为演化轨迹上的恒星提供光谱，初始质量函数（IMF）决定各个质量区间有多少颗恒星。这里的幂律写作 dN/dM ∝ M<sup>−α</sup>。总质量相同时，α 越小，大质量恒星所占的比重通常越高。质量上限指单颗恒星的初始质量，左栏的总质量是整个星族累计形成的质量。</p>
+<div class="guideblock">选择 BC03 后，点击「对比光谱库」可固定 IMF，叠加 MILES、STELIB 和 BaSeL 三条曲线。点击「IMF 对比」可保持当前光谱库、年龄、金属丰度、成星历史和总质量不变。BPASS 按当前质量上限比较三种分段幂律，并保留选中的 Salpeter 或 Chabrier。点击「退出示例」即可还原。</div>
 <h3>模型与适用范围</h3>
-<p><b>BC03 · 单星</b>　2016 版 MILES 提供 Kroupa、Chabrier、Salpeter，恒星质量范围为 0.1–100 M☉，共有 7 档 Z。Kroupa 来自 BAGPIPES 1.5.1，另外两组来自同一版本的 <a href="https://synthesizer-project.github.io/synthesizer/emission_grids/grids.html" target="_blank" rel="noopener">Synthesizer 光谱网格</a>。</p>
-<p><b>BPASS · 双星</b>　v2.2.1 提供六种分段幂律和两种 Chabrier 配置，各有 13 档 Z。分段幂律在 0.5 M☉ 处分段，低质量端 α₁ = 1.30，高质量端 α₂ 可选 2.00、2.35 或 2.70。两类 IMF 均可选 100 或 300 M☉ 的上限。数据来自 Synthesizer 与 hoki 1.7.1。</p>
-<p><b>BPASS · Salpeter</b>　采用 <a href="https://github.com/cconroy20/fsps/tree/master/ISOCHRONES/BPASS" target="_blank" rel="noopener">FSPS 收录的 BPASS v2.2</a> 双星光谱，0.1–100 M☉ 全段 α = 2.35，12 档 Z，最低为 0.0001。它与 α₂ = 2.35 的分段幂律具有不同的低质量端，版本和原始波长采样也有差异。</p>
+<p><b>BC03 · 单星</b>　2016 更新版支持 MILES、STELIB、BaSeL。前两者在光学波段采用经验光谱，BaSeL 为低分辨率理论库。页面采用统一波长分箱，原始分辨率和波长覆盖的区别仍会影响比较。Kroupa、Chabrier、Salpeter 均有 7 档 Z，数据来自 BAGPIPES 和 <a href="https://synthesizer-project.github.io/synthesizer/emission_grids/grids.html" target="_blank" rel="noopener">Synthesizer</a>。</p>
+<p><b>BC03 · Top-heavy</b>　来自 <a href="https://www.bruzual.org/bc03/Updated_version_2016/" target="_blank" rel="noopener">Bruzual 发布的三套 THIMF 网格</a>，0.1–100 M☉ 全段 α = 1。每套提供 6 档 Z，范围为 0.0001–0.05。在 Z = 0.1 进行 IMF 对比时，仅显示其余三种 IMF。</p>
+<p><b>BPASS · 双星</b>　v2.2.1 的大气模型已组合在本征光谱中。9 种 IMF 均提供 13 档 Z，范围为 0.00001–0.04。分段幂律在 0.5 M☉ 处分段，低质量端 α₁ = 1.30，高质量端 α₂ 为 2.00、2.35 或 2.70。分段幂律与 Chabrier 均提供 100 和 300 M☉ 两种上限。</p>
+<p><b>BPASS · Salpeter</b>　取自 <a href="https://heloises.github.io/hoki/quick_start.html" target="_blank" rel="noopener">BPASS v2.2.1 发布包</a>。imf135all_100 在 0.1–100 M☉ 全段采用 α = 2.35，与 imf135_100 的低质量端斜率不同。</p>
 <p>每个选项均读取对应光谱。切换至缺少当前 Z 的网格时，页面选择对数距离最近的可用值并提示。不同模型的演化轨迹、IMF 和光谱库可能同时变化。所有网格均有金属，不适用于 Z = 0 的第一代恒星，未模拟超新星反馈、星云、尘埃或星系际介质吸收。</p>
 <h3>成星历史与参数</h3>
 <p><b>瞬时星暴</b>　所有恒星在同一时刻形成。<b>持续成星</b>　在所选时间内以恒定速率形成给定总质量的恒星，对 0 至 t 的单龄星族光谱按时间平均。金属丰度恒定，IMF 充分抽样。小星团的实际光谱可能受随机抽样显著影响。</p>
 <p>初始质量输入 log₁₀(M / M☉)，例如 6 代表 100 万个太阳质量。Z 是金属质量分数，滑条各档对应原始网格，不在不同 Z 间插值。光度随 log 年龄分段线性插值。BC03 首个年龄区间对时间线性插值，BPASS 在 1 Myr 之前沿用首帧近似。</p>
 <p><b>波长红移</b>　所有对比曲线共享同一个 z。仅将横坐标变为 λ<sub>obs</sub> = (1+z) λ<sub>rest</sub>，纵轴仍为静止系本征光度，不包含距离衰减。星族年龄只在设定 z &gt; 0 时进行宇宙年龄提示，采用平直 ΛCDM，H₀ = 70 km s⁻¹ Mpc⁻¹，Ωₘ = 0.3，忽略辐射。</p>
 <h3>光谱和派生量</h3>
-<p>纵轴 λLλ 表示每单位自然对数波长的光度，Lλ 和 Lν 分别为每单位波长和频率的光度。对数纵轴的数值以 10 为底。导出光谱时三种光度同时保留，CSV 中的 series 为 0 时表示当前星族，其余行按图例顺序编号。</p>
+<p>纵轴 λLλ 表示每单位自然对数波长的光度，Lλ 和 Lν 分别为每单位波长和频率的光度。对数纵轴的数值以 10 为底。CSV 记录光谱库、IMF、幂律斜率和模型版本。导出光谱时三种光度同时保留，CSV 中的 series 为 0 时表示当前星族，其余行按图例顺序编号。</p>
 <p>显示与导出的静止波长范围为 200–25,000 Å。将原始网格分段线性积分到约 2500 个对数波长箱，使用箱内平均 Lλ 和几何中心波长。两模型统一采用 L☉ = 3.828 × 10³³ erg s⁻¹。仅供宽带趋势分析，不适合窄线测量。对数纵轴不显示零值。</p>
 <ul>
 <li><b>M<sub>UV</sub></b>　取 1450–1550 Å 窗口内 Lν 按波长的均值，按 10 pc 换算 AB 绝对星等。</li>
@@ -142,5 +148,5 @@
 <h3>参考文献</h3>
 <p><a href="https://doi.org/10.1046/j.1365-8711.2003.06897.x" target="_blank" rel="noopener">Bruzual &amp; Charlot 2003</a> · <a href="https://arxiv.org/abs/1712.04452" target="_blank" rel="noopener">Carnall et al. 2018</a> · <a href="https://doi.org/10.1093/mnras/sty1353" target="_blank" rel="noopener">Stanway &amp; Eldridge 2018</a> · <a href="https://doi.org/10.1086/174346" target="_blank" rel="noopener">Calzetti et al. 1994</a></p>
 </div></dialog>
-<script src="data/grid.js?v=imf1"></script><script src="science.js?v=imf1"></script><script src="app.js?v=imf1"></script><script src="learn.js?v=imf1"></script>
+<script src="data/grid.js?v=lib221a"></script><script src="science.js?v=lib221a"></script><script src="app.js?v=lib221a"></script><script src="learn.js?v=lib221a"></script>
 </body></html>
