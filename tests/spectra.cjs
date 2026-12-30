@@ -82,10 +82,22 @@ async function test(){
    assert.equal(metalOf(sin),metalOf(binary));
    const singleSpec=synth(sin),binSpec=synth(binary);
    const a={...binary,...binSpec},b={...sin,...singleSpec};
-   near(spectralRatio([a,b],1330),binSpec.flux[1330]/singleSpec.flux[1330]);
-   assert.equal(spectralRatio([a,b],1330),spectralRatio([b,a],1330));
-   assert.equal(spectralRatio([a,{...b,age:27}],1330),null);
-   assert.equal(spectralRatio([a,{...b,flux:[0]}],0),null);
+   const {wave,values}=ratioSpectrum([a,b]);
+   assert.deepEqual(values,ratioSpectrum([b,a]).values);
+   assert.equal(values.length,binSpec.flux.length);
+   values.forEach((r,i)=>assert.equal(r,b.flux[i]>0?a.flux[i]/b.flux[i]:null));
+   for(const change of [{age:27},{sf:'s'},{mass:6},{id:'b2'},{id:a.id},
+      {id:Model[modelOf(b).key].ids[(modelOf(b).ids.indexOf(b.id)+1)%13]},
+      {id:nearestZ(key==='ps'?'s':'ss',metalOf(b))},{wave:wave.map((v,i)=>i?v:v+.1)}]){
+    assert.equal(ratioSpectrum([a,{...b,...change}]),null);
+   }
+   for(const [min,max] of [[1,100000],[912,3800],[3800,7600]]){
+    const axis=ratioAxis({wave,values},min,max,'auto',122);
+    assert(axis.valid&&axis.fraction(1)>=0&&axis.fraction(1)<=1);
+    values.forEach((r,i)=>{
+     if(wave[i]>=min&&wave[i]<=max&&r!==null)assert(axis.fraction(r)>=0&&axis.fraction(r)<=1)
+    });
+   }
    assert.notEqual(binSpec.q,singleSpec.q);
    assert.notEqual(binSpec.flux[1330],singleSpec.flux[1330]);
    assert.deepEqual(binSpec.wave,singleSpec.wave);
@@ -98,6 +110,38 @@ async function test(){
  }
  const example={id:'p1',sf:'s',mass:6,age:10};
  near(synth(example).q/synth(pairedBPASS(example)).q,5.48642055);
+ const duo=[example,pairedBPASS(example)].map(o=>({...o,...synth(o)}));
+ const ratio=ratioSpectrum(duo);
+ assert.equal(ratioAxis(ratio,1,1e5,'auto',120).logarithmic,true);
+ assert.equal(ratioAxis(ratio,3800,7600,'auto',120).logarithmic,false);
+ assert.equal(ratioAxis(ratio,1,1e5,'linear',120).logarithmic,false);
+ assert.equal(ratioAxis(ratio,3800,7600,'log',120).logarithmic,true);
+ assert.equal(ratioSpectrum([duo[0]]),null);
+ assert.equal(ratioSpectrum([...duo,duo[0]]),null);
+ for(const mode of ['l','e','n']){
+  const j=1330,x=ratio.wave[j];
+  near(ratio.values[j],spectralValue(x,duo[0].flux[j],mode)/spectralValue(x,duo[1].flux[j],mode))
+ }
+ const csv=exportCSV('ratio',duo,8);
+ assert.equal(csv,exportCSV('ratio',duo.slice().reverse(),8));
+ const [head,...body]=csv.trimEnd().split('\r\n').map(line=>line.split(','));
+ assert.equal(head.at(-1),'Llambda_binary_over_single');
+ assert.equal(body.length,ratio.wave.length);
+ body.forEach((row,i)=>{
+  assert.equal(row.length,head.length);
+  assert.equal(+row.at(-5),ratio.wave[i]);
+  near(+row.at(-4),9*ratio.wave[i]);
+  assert.equal(+row.at(-3),duo[0].flux[i]);assert.equal(+row.at(-2),duo[1].flux[i]);
+  assert.equal(+row.at(-1),ratio.values[i]);
+ });
+ const synthetic=duo.map((o,i)=>({...o,wave:[1,2,3,4,5],flux:i?[1,0,2,1,Infinity]:[2,1,0,NaN,2]}));
+ const gaps=ratioSpectrum(synthetic);
+ assert.deepEqual(gaps.values,[2,null,0,null,null]);
+ assert(Number.isNaN(ratioAxis(gaps,1,5,'auto',100).fraction(null)));
+ assert(Number.isNaN(ratioAxis(gaps,1,5,'log',100).fraction(0)));
+ assert.equal(ratioAxis(gaps,2,2,'auto',100).valid,false);
+ assert.deepEqual(exportCSV('ratio',synthetic,0).trimEnd().split('\r\n').slice(1).map(r=>r.split(',').at(-1)),['2','','0','','']);
+ console.log('PASS full-spectrum ratios, axis scaling, missing data and CSV');
  assert.equal(pairs,117);
  console.log('PASS',pairs,'matched BPASS single/binary pairs');
 
@@ -155,5 +199,8 @@ const app=read('app.js'),learn=read('learn.js');
 const parts=[app.slice(app.indexOf('function bandLimits('),app.indexOf('function displayWave(')),learn.slice(learn.indexOf('function compareKeys('),learn.indexOf('let original=')),app.slice(app.indexOf('const MET='),app.indexOf('const initial=')),
  app.slice(app.indexOf('const nameOf='),app.indexOf('function info(')),
  app.slice(app.indexOf('function series('),app.indexOf('function spark(')),
+ app.slice(app.indexOf('function tickStep('),app.indexOf('function xTicks(')),
+ app.slice(app.indexOf('function sup('),app.indexOf('function fmt(')),
+ app.slice(app.indexOf('function ratioAxis('),app.indexOf('function drawRatio(')),
  app.slice(app.indexOf('function exportCSV('),app.indexOf('const ro=new ResizeObserver'))];
 vm.runInNewContext(read('data/grid.js')+'\n'+read('science.js')+'\n'+parts.join('\n')+'\n('+test+')()',ctx).catch(e=>{console.error(e);process.exitCode=1});

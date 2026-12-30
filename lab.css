@@ -71,6 +71,12 @@ summary::-webkit-details-marker{display:none}
 /* Matched BPASS comparison and the native rest wavelength range */
 #pairButton{color:#79e3f6;font-size:.8rem;line-height:1.5;text-decoration:underline;text-underline-offset:3px}
 #pairButton:hover{color:white}
+.plot.with-ratio{min-height:clamp(445px,52vh,570px)}
+#ratioScale{position:absolute;right:21px;transform:translateY(-50%);font-size:.78rem;line-height:1.4;background:#162339;color:#e2e9f5;border:1px solid #354860;border-radius:6px;padding:3px 5px}
+#ratioScale:hover{border-color:#ffbe75}
+.fullscreen .plotpanel{overflow-y:auto}
+.fullscreen .plot.with-ratio{min-height:352px}
+@media(max-width:700px){.plot.with-ratio{min-height:420px}#ratioScale{right:12px;font-size:.73rem;padding:3px}}
 .coverage{font-size:.78rem;color:#9bafc9;margin:2px 0 0 1px;line-height:1.45}
 .coverage span{font-variant-numeric:tabular-nums;color:#bcd8ed}
 #ctls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px}

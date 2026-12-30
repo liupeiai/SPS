@@ -32,7 +32,8 @@ const initial={id:'b2',age:10,mass:6,sf:'s'},s={...initial};
 const openPair=new URLSearchParams(location.search).get('compare')==='bpass';
 if(openPair)s.id='p1';
 let z=0,view='sed',pinned=[],active=null,zoom=null,band='all',metric=0,mode='e',geom,hover=null,drag=null,token=0,timer,busy=true;
-let linked=false;
+let linked=false,ratioData=null;
+const ratioColor='#ffbe75';
 function bandLimits(list,key){
  const min=Math.min(...list.map(o=>o.wave[0])),max=Math.max(...list.map(o=>o.wave.at(-1)));
  const ranges={all:[min,max],main:[200,25000],short:[min,228],ion:[200,912],uv:[912,3800],
@@ -102,6 +103,12 @@ function make(o,c){
 function render(){
  if(!active)return;
  const list=all();
+ ratioData=view==='sed'?ratioSpectrum(list):null;
+ $('plot').classList.toggle('with-ratio',!!ratioData);
+ $('exportRatio').hidden=$('ratioScale').hidden=!ratioData;
+ $('graph').setAttribute('aria-label',ratioData?
+  '上图为 BPASS 光谱，下图为双星与单星光度比，共用波长轴。拖动放大，左右方向键读取数值':
+  '星族光谱与演化交互图，可拖动选择区间');
  $('legend').innerHTML=list.map((o,i)=>'<span class="key"><i class="swatch" style="--k:'+o.color+'"></i>'+info(o)+(i?'<button data-del="'+(i-1)+'" title="移除这条对比曲线" aria-label="移除对比">'+icon('x')+'</button>':'')+'</span>').join('');
  for(let i=0;i<4;i++){
   $('num'+i).textContent=fmt(active.m[i]);$('num'+i).closest('button').classList.toggle('chosen',view==='age'&&metric===i);
@@ -184,6 +191,8 @@ $('metric').onchange=e=>switchView('age',+e.target.value);
 $('toSed').onclick=()=>switchView('sed');
 $('yaxis').onchange=e=>{mode=e.target.value;draw();window.updateReading?.()};
 $('lines').onchange=$('logy').onchange=()=>draw();
+$('ratioScale').onchange=()=>{hover=null;draw()};
+$('reset').addEventListener('click',()=>{$('ratioScale').value='auto'},true);
 $('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').close();
 $('guide').onclick=e=>{if(e.target===$('guide')&&(e.clientX<$('guide').getBoundingClientRect().left||e.clientX>$('guide').getBoundingClientRect().right))$('guide').close()};
 function full(){const f=document.body.classList.toggle('fullscreen');$('expand').innerHTML='<i>'+icon(f?'shrink':'expand')+'</i>';$('expand').title=f?'退出放大':'放大图表';$('expand').setAttribute('aria-label',$('expand').title);hover=null}
@@ -278,6 +287,94 @@ function xTicks(a,b,num,logx){
  return vals
 }
 function yunit(){return mode==='l'?'Lλ  (erg s⁻¹ Å⁻¹)':mode==='n'?'Lν  (erg s⁻¹ Hz⁻¹)':'λLλ  (erg s⁻¹)'}
+// Always keep unity in view. Extreme EUV ratios should not flatten a zoomed optical band.
+function ratioAxis(data,a,b,scale,height){
+ let min=1,max=1,positive=0,zeros=0;
+ data.values.forEach((r,i)=>{
+  if(data.wave[i]<a||data.wave[i]>b||r===null)return;
+  if(r===0){zeros++;return}
+  min=Math.min(min,r);max=Math.max(max,r);positive++
+ });
+ const logarithmic=scale==='log'||(scale==='auto'&&!zeros&&max/min>30);
+ const convert=r=>r===null?NaN:logarithmic?(r>0?log(r):NaN):r;
+ let lo=convert(zeros&&!logarithmic?0:min),hi=convert(max);
+ if(hi-lo<.002){lo-=.001;hi+=.001}
+ const span=hi-lo,pad=span*.095;
+ lo=logarithmic?lo-pad:Math.max(0,lo-pad);hi+=pad;
+ const step=tickStep(span,clamp(Math.round(height/25),2,6));
+ const ticks=[];
+ for(let i=Math.ceil(lo/step);i<=Math.floor(hi/step);i++){
+  const v=i*step,r=logarithmic?10**v:v;
+  if(Math.abs(v-convert(1))/(hi-lo)*height<18)continue;
+  const name=logarithmic&&Number.isInteger(v)&&Math.abs(v)>=2?'10'+sup(v):
+   r>=1e4||r>0&&r<.001?r.toExponential(1).replace('.0e','e').replace('e+','e'):String(+r.toPrecision(5));
+  ticks.push([r,name])
+ }
+ return {logarithmic,ticks,valid:positive>0||(!logarithmic&&zeros>0),zeros,max,
+  fraction:r=>(convert(r)-lo)/(hi-lo)}
+}
+function drawRatio(c,label,layout,data,hi){
+ const {a,b,left,right,top,bottom,xx,grid,markers,small}=layout;
+ const width=right-left,height=bottom-top,selector=$('ratioScale');
+ const axis=ratioAxis(data,a,b,selector.value,height);
+ const y=r=>bottom-height*axis.fraction(r),one=y(1),mid=top-24;
+ const scale=axis.logarithmic?'对数':'线性';
+ selector.style.top=mid+'px';
+ const auto='自动 · '+scale;
+ if(selector.options[0].text!==auto)selector.options[0].text=auto;
+ const size=small?11:13;
+ line(c,left,mid,left+16,mid,ratioColor,2);
+ label('光度比  双星 / 单星',left+23,mid,ratioColor,'left',size+1,600,width-125);
+ if(width>390){
+  c.setLineDash([5,4]);line(c,left+168,mid,left+190,mid,'#a6bbd2');c.setLineDash([]);
+  label('R = 1',left+196,mid,'#b3c4da','left',size)
+ }
+ if(width>610&&axis.max>1e4)label('单星光度接近零时，比值可能很大',right-122,mid,'#9fb3ce','right',12);
+ if(hi)label(scale+'纵轴',right,mid,'#b3c4da','right',size);
+ if(!axis.valid){
+  label(axis.zeros?'比值为零，请切换线性纵轴':'该波段无有效光度比',(left+right)/2,top+height/2,'#b3c4da','center',size);
+  return y
+ }
+ for(const [r,name] of axis.ticks){
+  line(c,left,y(r),right,y(r),'#273449',.85);
+  label(name,left-9,y(r),'#9dafc7','right',size,400,left-11)
+ }
+ for(const x of grid)line(c,x,top,x,bottom,'#223147',.8);
+ c.setLineDash([4,5]);
+ for(const x of markers)line(c,x,top,x,bottom,'#7c92b791');
+ c.setLineDash([6,4]);line(c,left,one,right,one,'#b4c8de',1.15);c.setLineDash([]);
+ label('1',left-9,one,'#e0e9f8','right',size,600);
+ line(c,left,top,left,bottom,'#394962');line(c,left,bottom,right,bottom,'#394962');
+ c.save();c.beginPath();c.rect(left,top,width,height);c.clip();
+ const path=new Path2D(),fill=new Path2D();
+ let start=null,end=null;
+ function finish(){
+  if(start===null)return;
+  fill.lineTo(end,one);fill.closePath();
+  if(start===end)dot(c,start,firstY,2,ratioColor);
+  start=null
+ }
+ let firstY;
+ for(let i=0;i<data.wave.length;i++){
+  const wavelength=data.wave[i];
+  if(wavelength<a||wavelength>b)continue;
+  const v=y(data.values[i]);
+  if(!Number.isFinite(v)){finish();continue}
+  const x=xx(wavelength);
+  if(start===null){start=x;firstY=v;path.moveTo(x,v);fill.moveTo(x,one)}
+  else path.lineTo(x,v);
+  fill.lineTo(x,v);end=x
+ }
+ finish();
+ c.fillStyle='#ffbe751b';c.fill(fill);
+ c.lineJoin='round';c.lineCap='round';c.strokeStyle=ratioColor;c.lineWidth=1.65;c.stroke(path);
+ c.restore();
+ return y
+}
+function inPlot(g,p){
+ return p.x>=g.left&&p.x<=g.right&&((p.y>=g.top&&p.y<=g.bottom)||
+  (g.ratioTop!=null&&p.y>=g.ratioTop&&p.y<=g.axisBottom))
+}
 function draw(hi=false){
  if(!active)return;
  const g=ctx($('graph'),hi?3:undefined);if(!g)return;
@@ -295,7 +392,9 @@ function draw(hi=false){
   selectButtons('band',zoom?'custom':band);
  }
  const logx=b/a>3.5;
- const left=small?46:62,right=w-(small?12:21),top=small?32:38,bottom=h-(small?60:64),ww=right-left,hh=bottom-top;
+ const left=small?46:62,right=w-(small?12:21),top=small?32:38,axisBottom=h-(small?60:64);
+ const ratioTop=ratioData?axisBottom-Math.round((axisBottom-top-48)*.36):null;
+ const bottom=ratioData?ratioTop-48:axisBottom,ww=right-left,hh=bottom-top;
  const xx=x=>left+ww*(logx?log(x/a)/log(b/a):(x-a)/(b-a));
  const inv=x=>logx?a*(b/a)**((x-left)/ww):a+(b-a)*(x-left)/ww;
  const pts=list.map(o=>age?series(o).map(p=>[p.t,p.m[metric]]):o.wave.map((v,k)=>[v,spectralValue(v,o.flux[k],mode)]));
@@ -306,9 +405,11 @@ function draw(hi=false){
   let y=trans(v);if(!isFinite(y))continue;
   lo=Math.min(lo,y);hiY=Math.max(hiY,y)
  }
- if(!isFinite(lo)||!isFinite(hiY)){geom=null;$('tip').hidden=true;
+ const noLight=!isFinite(lo)||!isFinite(hiY);
+ if(noLight&&!ratioData){geom=null;$('tip').hidden=true;
   c.textAlign='center';c.fillStyle='#a8bcd5';c.font='14px sans-serif';c.fillText('该波段无有效数值，请切换显示范围或坐标轴',w/2,h/2);$('undo').hidden=!zoom;return
  }
+ if(noLight){lo=0;hiY=1}
  let div=1;
  if(!logy&&!age){div=10**Math.floor(log(hiY||1));lo=0;hiY/=div}
  if(hiY===lo){lo-=.05;hiY+=.05}
@@ -316,27 +417,29 @@ function draw(hi=false){
  const y0=(!age&&!logy)?0:lo-(hiY-lo)*.083,y1=hiY+(hiY-lo)*.145;
  const yy=y=>bottom-hh*(y-y0)/(y1-y0);
  const py=v=>yy(trans(v)/div);
- geom={left,right,top,bottom,inv,xx,py,pts,a,b};
- const label=(val,x,y,col='#97aac3',align='center',size=small?11.5:13,weight=400)=>{
-  c.fillStyle=col;c.font=weight+' '+size+'px "Segoe UI",Arial,"Microsoft YaHei",sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillText(val,x,y)
+ geom={left,right,top,bottom,ratioTop,axisBottom,inv,xx,py,pts,a,b};
+ const label=(val,x,y,col='#97aac3',align='center',size=small?11.5:13,weight=400,maxWidth=w)=>{
+  c.fillStyle=col;c.font=weight+' '+size+'px "Segoe UI",Arial,"Microsoft YaHei","DejaVu Sans","Noto Sans CJK SC",sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillText(val,x,y,Math.max(1,maxWidth))
  };
  const frame=z>0?'观测波长':'静止系波长',factor=age?1:1+z;
  const ycaption=age?MET[metric][4]:(logy?'log₁₀ '+yunit():yunit())+(div!==1?'   × 10'+sup(Math.round(log(div))):'')+(z?' · 本征':'');
  label(ycaption,left-2,15,'#b3c4da','left',small?12:14);
  let n=0;
- for(let t=Math.ceil(y0/step)*step;t<y1&&n<20;t+=step,n++){
+ if(noLight)label('该波段无正光度，请切换线性纵轴',(left+right)/2,top+hh/2);
+ for(let t=Math.ceil(y0/step)*step;!noLight&&t<y1&&n<20;t+=step,n++){
   const y=yy(t);
   line(c,left,y,right,y,'#273449',.85);
   const txt=labelNumber(t,5);
   label(txt,left-9,y,'#9dafc7','right',small?11:13)
  }
  const ticks=xTicks(a*factor,b*factor,Math.max(3,Math.floor(ww/(small?60:83))),logx);
+ const grid=[],markers=[];
  let prev=-999;
  for(const t of ticks){
   const x=xx(t/factor);
   if(x-prev<(small?45:55))continue;
-  line(c,x,top,x,bottom,'#223147',.8);
-  label(t>=100000?t.toExponential(2).replace(/\.?0+e\+?/,'e').replace('e+','e'):labelNumber(t,3),Math.min(x,w-20),bottom+23);
+  grid.push(x);line(c,x,top,x,bottom,'#223147',.8);
+  label(t>=100000?t.toExponential(2).replace(/\.?0+e\+?/,'e').replace('e+','e'):labelNumber(t,3),Math.min(x,w-20),axisBottom+23);
   prev=x
  }
  line(c,left,top,left,bottom,'#394962');
@@ -351,7 +454,7 @@ function draw(hi=false){
   }
   bar.addColorStop(0,colorAt(a));bar.addColorStop(1,colorAt(b));
   for(const [v,col] of stops)if(v>a&&v<b)bar.addColorStop((xx(v)-left)/ww,col);
-  c.fillStyle=bar;c.fillRect(left,bottom+3,ww,5)
+  c.fillStyle=bar;c.fillRect(left,axisBottom+3,ww,5)
  }
  const xcap=age?'星族年龄 t  (Myr)':frame+' λ  (Å)';
  label(xcap+(logx?'   ·   对数':''),(left+right)/2,h-9,'#b3c4da','center',small?12:14);
@@ -361,7 +464,7 @@ function draw(hi=false){
   const pri=(band==='all'||band==='main')&&!zoom?[228,504,912,1215.67,3646,6562.8,12818]:bandsInfo.map(p=>p[0]);
   for(const [v,tag] of bandsInfo){
    const x=xx(v);if(!pri.includes(v)||x-left<16||x>right-15||x-last<(small?39:52))continue;
-   c.setLineDash([4,5]);line(c,x,top+20,x,bottom,'#7c92b791');c.setLineDash([]);
+   markers.push(x);c.setLineDash([4,5]);line(c,x,top+20,x,bottom,'#7c92b791');c.setLineDash([]);
    label(z&&v===912?'Ly limit':tag,x,top+8,'#abbdd7','center',small?10.5:12.5);last=x
   }
  }
@@ -387,11 +490,16 @@ function draw(hi=false){
   c.stroke(path);c.setLineDash([]);
   if(age){const x=xx(list[i].age),y=py(list[i].m[metric]);if(isFinite(y)){dot(c,x,y,7,col+'44');dot(c,x,y,4,col);dot(c,x,y,2,'#fff')}}
  }
- if(drag&&hover&&Math.abs(drag.x-hover.x)>4){c.fillStyle='#61deff25';c.fillRect(drag.x,top,hover.x-drag.x,hh)}
  c.restore();
+ const ratioY=ratioData&&drawRatio(c,label,{a,b,left,right,top:ratioTop,bottom:axisBottom,xx,grid,markers,small},ratioData,hi);
+ if(drag&&hover&&Math.abs(drag.x-hover.x)>4){
+  const dx=clamp(hover.x,left,right)-drag.x;
+  c.fillStyle='#61deff25';c.fillRect(drag.x,top,dx,hh);
+  if(ratioData)c.fillRect(drag.x,ratioTop,dx,axisBottom-ratioTop)
+ }
  $('undo').hidden=!zoom;
  $('tip').hidden=true;
- if(hover&&!drag&&!hi&&hover.x>=left&&hover.x<=right&&hover.y>=top&&hover.y<=bottom){
+ if(hover&&!drag&&!hi&&inPlot(geom,hover)){
    const x=inv(hover.x);
    const loc=curve=>{
     let l=0,r=curve.length-1;while(l<r){let m=(l+r)>>1;if(curve[m][0]<x)l=m+1;else r=m}
@@ -399,19 +507,28 @@ function draw(hi=false){
     return l
    };
    const native=pts.find(curve=>x>=curve[0][0]&&x<=curve.at(-1)[0])||pts[0];
-   const value=age?x:native[loc(native)][0],xp=xx(value);
-   c.setLineDash([4,3]);line(c,xp,top,xp,bottom,'#accce4');c.setLineDash([]);
+   let index=loc(native);
+   if(ratioData&&native[index][0]<a)index++;
+   if(ratioData&&native[index][0]>b)index--;
+   const value=age?x:native[index][0],xp=xx(value);
+   c.setLineDash([4,3]);line(c,xp,top,xp,bottom,'#accce4');
+   if(ratioData)line(c,xp,ratioTop,xp,axisBottom,'#accce4');
+   c.setLineDash([]);
    let tip='<strong>'+(age?atAge(value):labelNumber(value*factor,1)+' Å'+(z?' · 静止 '+labelNumber(value,1)+' Å':''))+'</strong>';
    if(age)tip+=MET[metric][0];else tip+=yunit();
    list.forEach((o,i)=>{
     const inside=value>=o.wave[0]&&value<=o.wave.at(-1);
-    const v=age?synth(o,value,false).m[metric]:inside?pts[i][loc(pts[i])][1]:NaN,yp=py(v);
+    const v=age?synth(o,value,false).m[metric]:inside?pts[i][ratioData?index:loc(pts[i])][1]:NaN,yp=py(v);
     if(isFinite(yp)&&yp>=top&&yp<=bottom){dot(c,xp,yp,5,o.color);dot(c,xp,yp,2.5,'#0b1729')}
     tip+='<div class="tiprow"><b style="color:'+o.color+'">'+(i?'对比 '+i:'当前')+' · '+(o.id[0]==='b'?modelOf(o).library+' ':modelOf(o).qual+' ')+modelOf(o).short+'</b><span>'+(age?fmt(v):inside?v.toExponential(3):'无覆盖')+'</span></div>'
    });
-   if(!age){
-    const ratio=spectralRatio(list,loc(pts[0]));
-    if(ratio!==null)tip+='<div class="tiprow"><b>双星 / 单星</b><span>'+Number(ratio.toPrecision(4))+'</span></div>'
+   if(ratioData){
+    const ratio=ratioData.values[index],yp=ratioY(ratio);
+    if(Number.isFinite(yp)){
+     dot(c,xp,yp,5,ratioColor);dot(c,xp,yp,2.5,'#0b1729')
+    }
+    const valueText=ratio===null?'无定义':ratio>=1e5||ratio>0&&ratio<.001?ratio.toExponential(4):Number(ratio.toPrecision(5));
+    tip+='<div class="tiprow" style="color:'+ratioColor+'"><b>光度比 · 双星 / 单星</b><span>'+valueText+'</span></div>'
    }
    const el=$('tip');el.innerHTML=tip;el.hidden=false;
    el.style.left=clamp(xp+16+el.offsetWidth>w?xp-el.offsetWidth-15:xp+16,0,w-el.offsetWidth)+'px';
@@ -425,7 +542,7 @@ graph.onpointerleave=()=>{if(!drag){hover=null;draw()}};
 graph.onpointerdown=e=>{
  if(busy||!geom||e.button!==0)return;
  const p=position(e),g=geom;
- if(p.x<g.left||p.x>g.right||p.y<g.top||p.y>g.bottom)return;
+ if(!inPlot(g,p))return;
  graph.setPointerCapture(e.pointerId);drag=p;hover=p;
 };
 graph.onpointerup=e=>{
@@ -450,13 +567,14 @@ function give(blob,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
 }
 function save(type){
- const list=all(),base='SPS_'+nameOf(active)+'_'+(active.id[0]==='b'?modelOf(active).library:'v2.2.1_'+modelOf(active).evolution)+'_'+modelOf(active).imf+'_Z'+metalOf(active)+'_'+active.age+'Myr_';
+ const evolution=ratioData&&(type==='pic'||type==='ratio')?'binary_over_single':modelOf(active).evolution;
+ const list=all(),base='SPS_'+nameOf(active)+'_'+(active.id[0]==='b'?modelOf(active).library:'v2.2.1_'+evolution)+'_'+modelOf(active).imf+'_Z'+metalOf(active)+'_'+active.age+'Myr_';
  if(type==='pic'){
   hover=null;draw(true);
   const w=graph.width,h=graph.height,cvs=document.createElement('canvas');
   cvs.width=Math.max(w+120,1480);cvs.height=h+260+list.length*62;
   const c=cvs.getContext('2d');c.fillStyle='#101929';c.fillRect(0,0,cvs.width,cvs.height);
-  c.fillStyle='#eff5ff';c.font='bold 52px Arial';c.fillText('SPS Lab   /   '+(view==='age'?'星族演化':'光谱能量分布'),60,85);
+  c.fillStyle='#eff5ff';c.font='bold 52px Arial';c.fillText('SPS Lab   /   '+(view==='age'?'星族演化':ratioData?'光谱能量分布与光度比':'光谱能量分布'),60,85);
   c.font='38px Arial';list.forEach((o,i)=>{c.fillStyle=o.color;c.fillText(info(o),60,158+i*62,cvs.width-120)});
   c.drawImage(graph,(cvs.width-w)/2,160+list.length*62);
   c.fillStyle='#b0c4d8';c.font='32px Arial';c.fillText('Intrinsic stellar emission   ·   '+(view==='age'?'Age evolution':'Wavelength shift z = '+z),60,cvs.height-40);
@@ -468,7 +586,14 @@ function exportCSV(type,list,z){
  const cols=['series','model','IMF','SFH','Z','log10_Mformed_Msun','selected_age_Myr','wavelength_redshift','model_version','IMF_lower_Msun','IMF_upper_Msun','IMF_alpha2_broken','spectral_library','IMF_alpha_single','evolution'];
  const root=(o,i)=>[i,nameOf(o),modelOf(o).imf,o.sf==='s'?'SSP':'constant_SFR',metalOf(o),o.mass,o.age,z,modelOf(o).source,0.1,modelOf(o).limit,modelOf(o).slope??'',libraries[modelOf(o).library].title,modelOf(o).single??'',modelOf(o).evolution];
  const out=[];
- if(type==='spec'){
+ if(type==='ratio'){
+  const pair=ratioSpectrum(list);
+  if(!pair)throw Error('光度比需要同参数的 BPASS 双星和单星光谱');
+  const {bin,sin,wave,values}=pair;
+  const meta=root(bin,0).slice(1,-1);
+  out.push([...cols.slice(1,-1),'lambda_rest_A','lambda_obs_A','binary_Llambda_erg_s-1_A-1','single_Llambda_erg_s-1_A-1','Llambda_binary_over_single']);
+  wave.forEach((x,i)=>out.push([...meta,x,+(x*(1+z)).toFixed(6),bin.flux[i],sin.flux[i],values[i]??'']))
+ }else if(type==='spec'){
   out.push([...cols,'lambda_rest_A','lambda_obs_A','Llambda_erg_s-1_A-1','Lnu_erg_s-1_Hz-1','lambda_Llambda_erg_s-1']);
   list.forEach((o,i)=>o.wave.forEach((x,j)=>out.push([...root(o,i),x,+(x*(1+z)).toFixed(6),o.flux[j],spectralValue(x,o.flux[j],'n'),x*o.flux[j]])))
  }else{

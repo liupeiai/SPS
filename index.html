@@ -5,7 +5,7 @@
 <title>SPS Lab · 星族合成实验室 | liupeiai</title>
 <meta name="description" content="使用 BC03 和 BPASS v2.2.1 探索全波段光谱，按相同 IMF、年龄和金属丰度同步比较单星与双星星族。支持 IMF 对比、年龄演化及 CSV 和 PNG 导出。">
 <link rel="stylesheet" href="style.css?v=bp221wide2">
-<link rel="stylesheet" href="lab.css?v=bp221wide2">
+<link rel="stylesheet" href="lab.css?v=ratio1">
 <link rel="icon" href="logo.svg">
 </head>
 <body>
@@ -14,7 +14,7 @@
  <nav><button class="tab active" data-tab="sed"><i data-i="wave"></i>光谱分析</button><button class="tab" data-tab="age"><i data-i="trend"></i>星族演化</button></nav>
  <div class="end"><a class="repo" target="_blank" rel="noopener noreferrer" href="https://github.com/liupeiai/SPS" title="打开 liupeiai/SPS 仓库" aria-label="GitHub · liupeiai/SPS"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9 21v-3.5c0-1 .4-1.8 1-2.4-4-.45-6.4-2.15-6.4-6.1 0-1.4.5-2.65 1.5-3.64C4.7 4.35 4.7 3 5.2 2c1.1 0 2.7.5 4.2 1.46 1.9-.5 3.6-.5 5.3 0C16 2.55 17.4 2 18.8 2c.46 1.2.45 2.45.07 3.4 1 .95 1.53 2.22 1.53 3.6 0 3.9-2.2 5.6-6.45 6.1.7.6 1.05 1.4 1.05 2.4V21M9 19c-3 .85-4.5 0-5.3-1.7-.4-.8-.9-1.25-1.7-1.4"/></svg><span>liupeiai / SPS</span></a><button id="help" class="text" aria-label="模型说明"><i data-i="book"></i><span>模型说明</span></button>
  <div class="pop"><button id="export" class="export" aria-expanded="false"><i data-i="download"></i><span>导出数据</span><i data-i="down"></i></button>
- <div id="exports" class="menu" hidden><button data-save="spec">光谱数据 · CSV</button><button data-save="info">参数与指标 · CSV</button><button data-save="age">演化数据 · CSV</button><button data-save="pic">当前图表 · PNG</button></div></div></div>
+ <div id="exports" class="menu" hidden><button data-save="spec">光谱数据 · CSV</button><button data-save="ratio" id="exportRatio" hidden>光度比 · CSV</button><button data-save="info">参数与指标 · CSV</button><button data-save="age">演化数据 · CSV</button><button data-save="pic">当前图表 · PNG</button></div></div></div>
 </div></header>
 <main class="wrap">
  <section class="intro" aria-label="星族合成实验室">
@@ -87,6 +87,9 @@
   <div class="legend" id="legend"></div>
   <div class="plot" id="plot">
     <canvas id="graph" aria-label="星族光谱与演化交互图，可拖动选择区间" tabindex="0"></canvas>
+    <select id="ratioScale" aria-label="双星与单星光度比纵轴" title="选择光度比纵轴刻度" hidden>
+     <option value="auto">自动</option><option value="linear">线性</option><option value="log">对数</option>
+    </select>
     <div id="tip" hidden></div><button id="undo" hidden>恢复范围</button>
     <div id="pending" hidden><span>正在读取星族网格…</span><button id="retry" hidden>重试</button></div>
   </div>
@@ -135,7 +138,8 @@
 <h3>模型与适用范围</h3>
 <p><b>BC03 · 单星</b>　2016 更新版支持 MILES、STELIB、BaSeL。前两者在光学波段采用经验光谱，BaSeL 为低分辨率理论库。页面采用统一波长分箱，原始分辨率和波长覆盖的区别仍会影响比较。Kroupa、Chabrier、Salpeter 均有 7 档 Z，数据来自 BAGPIPES 和 <a href="https://synthesizer-project.github.io/synthesizer/emission_grids/grids.html" target="_blank" rel="noopener">Synthesizer</a>。</p>
 <p><b>BC03 · Top-heavy</b>　来自 <a href="https://www.bruzual.org/bc03/Updated_version_2016/" target="_blank" rel="noopener">Bruzual 发布的三套 THIMF 网格</a>，0.1–100 M☉ 全段 α = 1。每套提供 6 档 Z，范围为 0.0001–0.05。在 Z = 0.1 进行 IMF 对比时，仅显示其余三种 IMF。</p>
-<p><b>BPASS · 单星与双星</b>　两种演化模式均为 v2.2.1，使用模型内置的复合光谱库。选择 BPASS 后点击「同步对比单星与双星」，年龄、IMF、金属丰度、累计形成质量和成星历史会同时作用于两套网格。悬停光谱可读取该波长的双星与单星光度比。切换到星族演化可查看相同指标随年龄的变化。双星模型描述包含双星相互作用的星族。</p>
+<p><b>BPASS · 单星与双星</b>　两种演化模式均为 v2.2.1，使用模型内置的复合光谱库。选择 BPASS 后点击「同步对比单星与双星」，年龄、IMF、金属丰度、累计形成质量和成星历史会同时作用于两套网格。切换到星族演化可查看相同指标随年龄的变化。双星模型描述包含双星相互作用的星族。</p>
+<p><b>光度比 R(λ)</b>　下图在每个相同波长点计算双星星族与单星星族的本征 Lλ 之比。虚线表示 R = 1，线上方表示双星星族更亮。两图共用波长轴，可悬停读数或拖动放大。比值纵轴可独立切换线性和对数。单星光度为零时比值无定义，曲线断开，CSV 留空。单星光度极小时，比值可能很大，请同时检查上图的绝对光度。切换纵轴单位不会改变比值。</p>
 <p>从 BC03 进入「单星与双星」时，两条曲线均切换为 BPASS。Salpeter 和 Chabrier 对应同名的 100 M☉ 配置，其他情况使用最近选择的 BPASS IMF，初始为 imf135_300。没有对应的 Z 时会提示并为两条曲线选用相同的邻近档位。</p>
 <p>9 种 IMF 均提供 13 档 Z，范围为 0.00001–0.04。分段幂律在 0.5 M☉ 处分段，低质量端 α₁ = 1.30，高质量端 α₂ 为 2.00、2.35 或 2.70。分段幂律与 Chabrier 均提供 100 和 300 M☉ 两种上限。</p>
 <p><b>BPASS · Salpeter</b>　取自 <a href="https://heloises.github.io/hoki/quick_start.html" target="_blank" rel="noopener">BPASS v2.2.1 发布包</a>。imf135all_100 在 0.1–100 M☉ 全段采用 α = 2.35，与 imf135_100 的低质量端斜率不同。</p>
@@ -158,5 +162,5 @@
 <h3>参考文献</h3>
 <p><a href="https://doi.org/10.1046/j.1365-8711.2003.06897.x" target="_blank" rel="noopener">Bruzual &amp; Charlot 2003</a> · <a href="https://arxiv.org/abs/1712.04452" target="_blank" rel="noopener">Carnall et al. 2018</a> · <a href="https://doi.org/10.1093/mnras/sty1353" target="_blank" rel="noopener">Stanway &amp; Eldridge 2018</a> · <a href="https://doi.org/10.1086/174346" target="_blank" rel="noopener">Calzetti et al. 1994</a></p>
 </div></dialog>
-<script src="data/grid.js?v=bp221wide2"></script><script src="science.js?v=bp221wide2"></script><script src="app.js?v=bp221wide2"></script><script src="learn.js?v=bp221wide2"></script>
+<script src="data/grid.js?v=bp221wide2"></script><script src="science.js?v=ratio1"></script><script src="app.js?v=ratio1"></script><script src="learn.js?v=ratio1"></script>
 </body></html>

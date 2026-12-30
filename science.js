@@ -65,15 +65,29 @@ function pairedBPASS(state){
  if(!id||m.imf!==target.imf||m.limit!==target.limit||m.source!==target.source)throw Error('未找到对应的 BPASS 网格');
  return {...state,id}
 }
-// Report a binary-to-single ratio only for genuinely matched BPASS spectra.
-function spectralRatio(list,index){
+// Resolve the two spectra by evolution, independently of plotting order.
+function matchedBPASS(list){
  if(list.length!==2||list.some(o=>modelOf(o).library!=='BPASS'))return null;
  const sin=list.find(o=>modelOf(o).evolution==='single');
  const bin=list.find(o=>modelOf(o).evolution==='binary');
  if(!sin||!bin||sin.age!==bin.age||sin.sf!==bin.sf||sin.mass!==bin.mass||
-    modelOf(sin).imf!==modelOf(bin).imf||sets[sin.id].z!==sets[bin.id].z)return null;
- const d=sin.flux[index],ratio=bin.flux[index]/d;
- return d>0&&Number.isFinite(ratio)?ratio:null
+    pairedBPASS(bin).id!==sin.id||bin.wave.length!==sin.wave.length||
+    bin.wave.length!==bin.flux.length||sin.wave.length!==sin.flux.length||
+    !bin.wave.every((v,i)=>v===sin.wave[i]))return null;
+ return {bin,sin}
+}
+function ratioSpectrum(list){
+ const pair=matchedBPASS(list);
+ if(!pair)return null;
+ const {bin,sin}=pair;
+ // Both spectra use the same bins. Unit conversions cancel at fixed wavelength.
+ const values=bin.wave.map((_,i)=>{
+  const d=sin.flux[i],n=bin.flux[i];
+  if(!(d>0)||!Number.isFinite(d)||!(n>=0))return null;
+  const r=n/d;
+  return Number.isFinite(r)?r:null
+ });
+ return {bin,sin,wave:bin.wave,values}
 }
 function nearestZ(key,z){
  return Model[key].ids.reduce((a,b)=>Math.abs(log(sets[a].z/z))<=Math.abs(log(sets[b].z/z))?a:b)
