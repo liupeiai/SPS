@@ -5,7 +5,7 @@
 <title>SPS Lab · 星族合成实验室 | liupeiai</title>
 <meta name="description" content="使用 BC03 和 BPASS v2.2.1 探索全波段光谱，按相同 IMF、年龄和金属丰度同步比较单星与双星星族。支持 IMF 对比、年龄演化及 CSV 和 PNG 导出。">
 <link rel="stylesheet" href="style.css?v=bp221wide2">
-<link rel="stylesheet" href="lab.css?v=ratio2">
+<link rel="stylesheet" href="lab.css?v=ratioRange1">
 <link rel="icon" href="logo.svg">
 </head>
 <body>
@@ -93,6 +93,20 @@
     <div id="tip" hidden></div><button id="undo" hidden>恢复范围</button>
     <div id="pending" hidden><span>正在读取星族网格…</span><button id="retry" hidden>重试</button></div>
   </div>
+  <form id="ratioRange" aria-label="设置光度比纵轴范围" hidden>
+   <div class="ratioBounds">
+    <label for="ratioMin">光度比范围</label>
+    <input id="ratioMin" type="number" aria-label="光度比下限" placeholder="下限" step="any" min="0" required>
+    <span>–</span>
+    <input id="ratioMax" type="number" aria-label="光度比上限" placeholder="上限" step="any" min="0" required>
+    <button type="submit" aria-label="应用光度比范围">应用</button>
+   </div>
+   <div class="ratioPresets">
+    <button type="button" id="ratioFocus" title="查看光度比接近 1 的波段" aria-pressed="false">0.5–1.5</button>
+    <button type="button" id="ratioAuto" aria-pressed="true">自动范围</button>
+   </div>
+   <output id="ratioStatus" for="ratioMin ratioMax" aria-live="polite"></output>
+  </form>
   <div id="ctls" class="toolbar">
    <div class="bands" aria-label="静止系波段">
    <button class="on" data-band="all">全波段</button><button data-band="main" title="200–25,000 Å">常用</button><button data-band="short" title="模型下限至 228 Å">短波</button><button data-band="ion" title="200–912 Å">电离紫外</button><button data-band="uv">紫外</button><button data-band="opt">可见光</button><button data-band="nir">近红外</button><button data-band="long" title="2.5 μm 至模型上限">长波</button>
@@ -140,6 +154,7 @@
 <p><b>BC03 · Top-heavy</b>　来自 <a href="https://www.bruzual.org/bc03/Updated_version_2016/" target="_blank" rel="noopener">Bruzual 发布的三套 THIMF 网格</a>，0.1–100 M☉ 全段 α = 1。每套提供 6 档 Z，范围为 0.0001–0.05。在 Z = 0.1 进行 IMF 对比时，仅显示其余三种 IMF。</p>
 <p><b>BPASS · 单星与双星</b>　两种演化模式均为 v2.2.1，使用模型内置的复合光谱库。选择 BPASS 后点击「同步对比单星与双星」，年龄、IMF、金属丰度、累计形成质量和成星历史会同时作用于两套网格。切换到星族演化可查看相同指标随年龄的变化。双星模型描述包含双星相互作用的星族。</p>
 <p><b>光度比 R(λ)</b>　下图在每个相同波长点计算双星星族与单星星族的本征 Lλ 之比。虚线表示 R = 1，线上方表示双星星族更亮。两图共用波长轴，可悬停读数或拖动放大。比值纵轴可独立切换线性和对数。单星光度为零时比值无定义，曲线断开，CSV 留空。单星光度极小时，比值可能很大，请同时检查上图的绝对光度。切换纵轴单位不会改变比值。</p>
+<p><b>光度比范围</b>　点击「0.5–1.5」或输入下限和上限后点击「应用」。对数轴也输入实际比值，且下限必须大于零。范围只作用于下图纵轴。▲ 和 ▼ 标记高于上限和低于下限的区段，悬停仍显示实际比值。点击「自动范围」恢复显示当前波段的完整范围。</p>
 <p>从 BC03 进入「单星与双星」时，两条曲线均切换为 BPASS。Salpeter 和 Chabrier 对应同名的 100 M☉ 配置，其他情况使用最近选择的 BPASS IMF，初始为 imf135_300。没有对应的 Z 时会提示并为两条曲线选用相同的邻近档位。</p>
 <p>9 种 IMF 均提供 13 档 Z，范围为 0.00001–0.04。分段幂律在 0.5 M☉ 处分段，低质量端 α₁ = 1.30，高质量端 α₂ 为 2.00、2.35 或 2.70。分段幂律与 Chabrier 均提供 100 和 300 M☉ 两种上限。</p>
 <p><b>BPASS · Salpeter</b>　取自 <a href="https://heloises.github.io/hoki/quick_start.html" target="_blank" rel="noopener">BPASS v2.2.1 发布包</a>。imf135all_100 在 0.1–100 M☉ 全段采用 α = 2.35，与 imf135_100 的低质量端斜率不同。</p>
@@ -162,5 +177,5 @@
 <h3>参考文献</h3>
 <p><a href="https://doi.org/10.1046/j.1365-8711.2003.06897.x" target="_blank" rel="noopener">Bruzual &amp; Charlot 2003</a> · <a href="https://arxiv.org/abs/1712.04452" target="_blank" rel="noopener">Carnall et al. 2018</a> · <a href="https://doi.org/10.1093/mnras/sty1353" target="_blank" rel="noopener">Stanway &amp; Eldridge 2018</a> · <a href="https://doi.org/10.1086/174346" target="_blank" rel="noopener">Calzetti et al. 1994</a></p>
 </div></dialog>
-<script src="data/grid.js?v=bp221wide2"></script><script src="science.js?v=ratio1"></script><script src="app.js?v=ratio1"></script><script src="learn.js?v=ratio1"></script>
+<script src="data/grid.js?v=bp221wide2"></script><script src="science.js?v=ratio1"></script><script src="app.js?v=ratioRange1"></script><script src="learn.js?v=ratioRange1"></script>
 </body></html>

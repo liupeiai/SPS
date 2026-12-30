@@ -116,6 +116,34 @@ async function test(){
  assert.equal(ratioAxis(ratio,3800,7600,'auto',120).logarithmic,false);
  assert.equal(ratioAxis(ratio,1,1e5,'linear',120).logarithmic,false);
  assert.equal(ratioAxis(ratio,3800,7600,'log',120).logarithmic,true);
+ for(const limits of [[1,1],[3,2],[-1,2],[NaN,1],[0,Infinity],[1,1+Number.EPSILON]]){
+  assert(ratioRangeError(limits,'auto'));
+ }
+ assert(ratioRangeError([0,2],'log'));
+ assert.equal(ratioRangeError([0,2],'linear'),'');
+ assert.equal(ratioRangeError([1e-6,1e38],'log'),'');
+ const focus=ratioAxis(ratio,1,1e5,'auto',120,[.5,1.5]);
+ assert(!focus.logarithmic&&focus.unity&&focus.above&&focus.below&&focus.inside);
+ const outside=ratioAxis(ratio,3800,7600,'auto',120,[3,4]);
+ assert(outside.below&&!outside.above&&!outside.inside&&!outside.unity);
+ assert.equal(focus.fraction(.5),0);
+ assert.equal(focus.fraction(1),.5);
+ assert.equal(focus.fraction(1.5),1);
+ assert(focus.fraction(1e35)>1&&focus.fraction(.1)<0);
+ for(const [low,high] of [[.5,1.5],[1.1,1.2],[.01,1e4],[.999999,1.000001]]){
+  for(const scale of ['log','linear','auto']){
+   for(const [a,b] of [[1,100000],[1,228],[3800,7600]]){
+    const ax=ratioAxis(ratio,a,b,scale,117,[low,high]);
+    assert.equal(ax.logarithmic,scale==='log'||(scale==='auto'&&high/low>30));
+    assert.equal(ax.fraction(low),0);assert.equal(ax.fraction(high),1);
+    assert.equal(ax.unity,low<=1&&high>=1);
+    assert(ax.ticks.every(([v])=>v>=low&&v<=high));
+   }
+  }
+ }
+ near(ratioAxis(ratio,1,1e5,'log',120,[1,100]).fraction(10),.5);
+ assert.equal(ratioAxis(ratio,1,1e5,'auto',120,[0,100]).logarithmic,false);
+ console.log('PASS fixed ratio limits, log/linear scales, out-of-range flags and validation');
  assert.equal(ratioSpectrum([duo[0]]),null);
  assert.equal(ratioSpectrum([...duo,duo[0]]),null);
  for(const mode of ['l','e','n']){
@@ -201,6 +229,6 @@ const parts=[app.slice(app.indexOf('function bandLimits('),app.indexOf('function
  app.slice(app.indexOf('function series('),app.indexOf('function spark(')),
  app.slice(app.indexOf('function tickStep('),app.indexOf('function xTicks(')),
  app.slice(app.indexOf('function sup('),app.indexOf('function fmt(')),
- app.slice(app.indexOf('function ratioAxis('),app.indexOf('function drawRatio(')),
+ app.slice(app.indexOf('function ratioRangeError('),app.indexOf('function drawRatio(')),
  app.slice(app.indexOf('function exportCSV('),app.indexOf('const ro=new ResizeObserver'))];
 vm.runInNewContext(read('data/grid.js')+'\n'+read('science.js')+'\n'+parts.join('\n')+'\n('+test+')()',ctx).catch(e=>{console.error(e);process.exitCode=1});

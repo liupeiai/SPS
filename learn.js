@@ -171,7 +171,7 @@ function updateReading(){
  $('how').innerHTML=view==='age'?
   '横轴为星族年龄，圆点标出当前选定的 <strong>'+L+'</strong>。'+nums[metric]+' 点击图中任意年龄，再切换到光谱分析可查看对应的光谱。':
   '横轴为'+(z?'观测':'静止系')+'波长，'+axis[mode]+'。<strong>912 Å</strong> 是氢的电离边，短波侧的光子可电离中性氢。全波段显示各模型的原始波长边界。极短波的微弱通量可能受数值下限影响，对数轴留空处可能是零值。';
- if(ratioData)$('how').innerHTML+='<br><strong>下图的金色曲线</strong>给出各波长处双星与单星星族的光度比。虚线上方表示双星星族更亮。单星光度接近零时，比值可能很大，请结合上图判断。单星光度为零时比值留空。可在任一图中拖动放大波段，双击恢复。';
+ if(ratioData)$('how').innerHTML+='<br><strong>下图的金色曲线</strong>给出各波长处双星与单星星族的光度比。大于 1 时双星星族更亮。单星光度接近零时，比值可能很大。点击「0.5–1.5」或输入光度比上下限，可保留全波段并放大纵轴。▲ 和 ▼ 表示超出显示范围，悬停可读实际值。单星光度为零时比值留空。';
  const expo=Math.floor(o.m[1]);
  $('photons').innerHTML='当前 M<sub>UV</sub> 为 <strong>'+fmt(o.m[0])+' mag</strong>，描述 1500 Å 附近的亮度。Q(H) 约为 <strong>'+(o.q/10**expo).toFixed(2)+' × 10<sup>'+expo+'</sup> s⁻¹</strong>，统计 912 Å 短波侧的光子。两者相对强弱可以用 ξ<sub>ion</sub> 比较。';
  $('physics').innerHTML='当前星族共形成 <strong>'+massLabel(o.mass)+'</strong> 的恒星，金属占初始质量的 <strong>'+labelNumber(d*100,3)+'%</strong>。当前选用 '+libraries[modelOf(o).library].title+'，IMF 为 <strong>'+modelOf(o).imf+'</strong>，单颗恒星的初始质量范围为 0.1–'+modelOf(o).limit+' M☉。'+modelOf(o).note+'若只把质量提高 10 倍，Q(H) 也会上升 10 倍，ξ<sub>ion</sub> 保持不变。';

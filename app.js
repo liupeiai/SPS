@@ -32,7 +32,7 @@ const initial={id:'b2',age:10,mass:6,sf:'s'},s={...initial};
 const openPair=new URLSearchParams(location.search).get('compare')==='bpass';
 if(openPair)s.id='p1';
 let z=0,view='sed',pinned=[],active=null,zoom=null,band='all',metric=0,mode='e',geom,hover=null,drag=null,token=0,timer,busy=true;
-let linked=false,ratioData=null;
+let linked=false,ratioData=null,ratioLimits=null;
 const ratioColor='#ffbe75';
 function bandLimits(list,key){
  const min=Math.min(...list.map(o=>o.wave[0])),max=Math.max(...list.map(o=>o.wave.at(-1)));
@@ -105,7 +105,7 @@ function render(){
  const list=all();
  ratioData=view==='sed'?ratioSpectrum(list):null;
  $('plot').classList.toggle('with-ratio',!!ratioData);
- $('exportRatio').hidden=$('ratioScale').hidden=!ratioData;
+ $('exportRatio').hidden=$('ratioScale').hidden=$('ratioRange').hidden=!ratioData;
  $('graph').setAttribute('aria-label',ratioData?
   '上图为 BPASS 光谱，下图为双星与单星光度比，共用波长轴。拖动放大，左右方向键读取数值':
   '星族光谱与演化交互图，可拖动选择区间');
@@ -191,8 +191,36 @@ $('metric').onchange=e=>switchView('age',+e.target.value);
 $('toSed').onclick=()=>switchView('sed');
 $('yaxis').onchange=e=>{mode=e.target.value;draw();window.updateReading?.()};
 $('lines').onchange=$('logy').onchange=()=>draw();
-$('ratioScale').onchange=()=>{hover=null;draw()};
-$('reset').addEventListener('click',()=>{$('ratioScale').value='auto'},true);
+function setRatioLimits(limits){
+ ratioLimits=limits;
+ $('ratioMin').value=limits?.[0]??'';
+ $('ratioMax').value=limits?.[1]??'';
+ $('ratioAuto').setAttribute('aria-pressed',String(!limits));
+ $('ratioFocus').setAttribute('aria-pressed',String(limits?.[0]===.5&&limits[1]===1.5));
+ $('ratioStatus').textContent=limits?'已固定在 '+limits[0]+' – '+limits[1]:'随波段自动调整';
+ hover=null;drag=null;
+}
+$('ratioRange').onsubmit=e=>{
+ e.preventDefault();
+ const limits=[$('ratioMin').valueAsNumber,$('ratioMax').valueAsNumber];
+ const error=ratioRangeError(limits,$('ratioScale').value);
+ if(error){notify(error);return}
+ setRatioLimits(limits);draw()
+};
+$('ratioFocus').onclick=()=>{setRatioLimits([.5,1.5]);draw()};
+$('ratioAuto').onclick=()=>{setRatioLimits(null);draw()};
+$('ratioScale').onchange=e=>{
+ const error=ratioLimits&&ratioRangeError(ratioLimits,e.target.value);
+ if(error){e.target.value=e.target.dataset.previous||'auto';notify(error);return}
+ e.target.dataset.previous=e.target.value;
+ hover=null;draw()
+};
+$('reset').addEventListener('click',()=>{
+ $('ratioScale').value=$('ratioScale').dataset.previous='auto';setRatioLimits(null)
+},true);
+const ratioParams=new URLSearchParams(location.search);
+const initialLimits=['rmin','rmax'].map(key=>ratioParams.get(key)?.trim()?Number(ratioParams.get(key)):NaN);
+setRatioLimits(openPair&&!ratioRangeError(initialLimits,'auto')?initialLimits:null);
 $('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').close();
 $('guide').onclick=e=>{if(e.target===$('guide')&&(e.clientX<$('guide').getBoundingClientRect().left||e.clientX>$('guide').getBoundingClientRect().right))$('guide').close()};
 function full(){const f=document.body.classList.toggle('fullscreen');$('expand').innerHTML='<i>'+icon(f?'shrink':'expand')+'</i>';$('expand').title=f?'退出放大':'放大图表';$('expand').setAttribute('aria-label',$('expand').title);hover=null}
@@ -287,49 +315,74 @@ function xTicks(a,b,num,logx){
  return vals
 }
 function yunit(){return mode==='l'?'Lλ  (erg s⁻¹ Å⁻¹)':mode==='n'?'Lν  (erg s⁻¹ Hz⁻¹)':'λLλ  (erg s⁻¹)'}
-// Always keep unity in view. Extreme EUV ratios should not flatten a zoomed optical band.
-function ratioAxis(data,a,b,scale,height){
+function ratioRangeError([low,high],scale){
+ if(!Number.isFinite(low)||!Number.isFinite(high)||low<0||low>=high)
+  return '请输入非负的光度比范围，上限须大于下限。';
+ if(scale==='log'&&low===0)return '对数轴需要正的下限，请先将光度比下限设为大于 0 的数。';
+ if(high-low<Math.max(Number.MIN_VALUE*100,high*1e-12))
+  return '上下限过于接近，请增大光度比范围。';
+ return ''
+}
+// Bounds are always physical ratios, even when the display is logarithmic.
+function ratioAxis(data,a,b,scale,height,limits=null){
  let min=1,max=1,positive=0,zeros=0;
+ const [lower,upper]=limits||[0,Infinity];
+ const manualLog=scale==='log'||(scale==='auto'&&lower>0&&upper/lower>30);
+ let above=false,below=false,inside=false;
  data.values.forEach((r,i)=>{
   if(data.wave[i]<a||data.wave[i]>b||r===null)return;
+  if(limits&&(!manualLog||r>0)){
+   if(r<lower)below=true;
+   else if(r>upper)above=true;
+   else inside=true
+  }
   if(r===0){zeros++;return}
   min=Math.min(min,r);max=Math.max(max,r);positive++
  });
- const logarithmic=scale==='log'||(scale==='auto'&&!zeros&&max/min>30);
+ const [low,high]=limits||[zeros?0:min,max];
+ const logarithmic=limits?manualLog:scale==='log'||(scale==='auto'&&low>0&&high/low>30);
  const convert=r=>r===null?NaN:logarithmic?(r>0?log(r):NaN):r;
- let lo=convert(zeros&&!logarithmic?0:min),hi=convert(max);
- if(hi-lo<.002){lo-=.001;hi+=.001}
- const span=hi-lo,pad=span*.095;
+ let lo=convert(logarithmic&&!limits?min:low),hi=convert(high);
+ if(!limits&&hi-lo<.002){lo-=.001;hi+=.001}
+ const span=hi-lo,pad=limits?0:span*.095;
  lo=logarithmic?lo-pad:Math.max(0,lo-pad);hi+=pad;
+ const unity=lo<=convert(1)&&hi>=convert(1);
  const step=tickStep(span,clamp(Math.round(height/25),2,6));
  const ticks=[];
- for(let i=Math.ceil(lo/step);i<=Math.floor(hi/step);i++){
+ if(limits)for(const r of limits)if(r!==1)ticks.push([r,String(r)]);
+ const first=Math.ceil(lo/step);
+ for(let k=0;k<12;k++){
+  const i=first+k;
+  if(!Number.isFinite(i)||i>Math.floor(hi/step))break;
   const v=i*step,r=logarithmic?10**v:v;
-  if(Math.abs(v-convert(1))/(hi-lo)*height<18)continue;
+  if(limits&&Math.min(v-lo,hi-v)/(hi-lo)*height<16)continue;
+  if(unity&&Math.abs(v-convert(1))/(hi-lo)*height<18)continue;
   const name=logarithmic&&Number.isInteger(v)&&Math.abs(v)>=2?'10'+sup(v):
    r>=1e4||r>0&&r<.001?r.toExponential(1).replace('.0e','e').replace('e+','e'):String(+r.toPrecision(5));
-  ticks.push([r,name])
+  if(!ticks.some(t=>t[1]===name)&&name!=='1')ticks.push([r,name])
  }
- return {logarithmic,ticks,valid:positive>0||(!logarithmic&&zeros>0),zeros,max,
+ return {logarithmic,ticks,unity,above,below,inside,valid:positive>0||(!logarithmic&&zeros>0),zeros,max,
   fraction:r=>(convert(r)-lo)/(hi-lo)}
 }
 function drawRatio(c,label,layout,data,hi){
  const {a,b,left,right,top,bottom,xx,grid,markers,small}=layout;
  const width=right-left,height=bottom-top,selector=$('ratioScale');
- const axis=ratioAxis(data,a,b,selector.value,height);
- const y=r=>bottom-height*axis.fraction(r),one=y(1),mid=top-24;
+ const axis=ratioAxis(data,a,b,selector.value,height,ratioLimits);
+ const y=r=>bottom-height*axis.fraction(r),one=clamp(y(1),top,bottom),mid=top-24;
  const scale=axis.logarithmic?'对数':'线性';
  selector.style.top=mid+'px';
- const auto='自动 · '+scale;
+ const auto=selector.value==='auto'?'自动 · '+scale:'自动';
  if(selector.options[0].text!==auto)selector.options[0].text=auto;
  const size=small?11:13;
  line(c,left,mid,left+16,mid,ratioColor,2);
  label('光度比  双星 / 单星',left+23,mid,ratioColor,'left',size+1,600,width-125);
- if(width>390){
+ if(width>390&&axis.unity){
   c.setLineDash([5,4]);line(c,left+168,mid,left+190,mid,'#a6bbd2');c.setLineDash([]);
   label('R = 1',left+196,mid,'#b3c4da','left',size)
  }
- if(width>610&&axis.max>1e4)label('单星光度接近零时，比值可能很大',right-122,mid,'#9fb3ce','right',12);
+ const note=ratioLimits?[axis.above?'▲ 高于上限':'',axis.below?'▼ 低于下限':''].filter(Boolean).join('   '):
+  axis.max>1e4?'单星光度接近零时，比值可能很大':'';
+ if(width>610&&note)label(note,right-122,mid,'#9fb3ce','right',12);
  if(hi)label(scale+'纵轴',right,mid,'#b3c4da','right',size);
  if(!axis.valid){
   label(axis.zeros?'比值为零，请切换线性纵轴':'该波段无有效光度比',(left+right)/2,top+height/2,'#b3c4da','center',size);
@@ -342,33 +395,66 @@ function drawRatio(c,label,layout,data,hi){
  for(const x of grid)line(c,x,top,x,bottom,'#223147',.8);
  c.setLineDash([4,5]);
  for(const x of markers)line(c,x,top,x,bottom,'#7c92b791');
- c.setLineDash([6,4]);line(c,left,one,right,one,'#b4c8de',1.15);c.setLineDash([]);
- label('1',left-9,one,'#e0e9f8','right',size,600);
+ if(axis.unity){
+  c.setLineDash([6,4]);line(c,left,one,right,one,'#b4c8de',1.15);
+  if(!axis.ticks.some(([r])=>Math.abs(y(r)-one)<14))label('1',left-9,one,'#e0e9f8','right',size,600)
+ }
+ c.setLineDash([]);
  line(c,left,top,left,bottom,'#394962');line(c,left,bottom,right,bottom,'#394962');
  c.save();c.beginPath();c.rect(left,top,width,height);c.clip();
  const path=new Path2D(),fill=new Path2D();
- let start=null,end=null;
+ let start=null,end=null,firstY;
+ function append(x,v){
+  if(start===null){start=x;firstY=v;path.moveTo(x,v);fill.moveTo(x,one)}
+  else path.lineTo(x,v);
+  fill.lineTo(x,v);end=x
+ }
  function finish(){
   if(start===null)return;
   fill.lineTo(end,one);fill.closePath();
   if(start===end)dot(c,start,firstY,2,ratioColor);
   start=null
  }
- let firstY;
+ // Clip in chart coordinates before drawing. EUV values can be 10^35 times
+ // the chosen scale. Clamping each point would create a false horizontal line.
+ let prev=null,run=null,lastMarker=-Infinity;
+ function markRun(){
+  if(!run)return;
+  const x=clamp((run.x+prev.x)/2,left+5,right-5),dir=run.side;
+  if(x-lastMarker>=10){
+   const edge=dir>0?top:bottom;
+   c.beginPath();c.moveTo(x,edge);c.lineTo(x-4,edge+dir*6);c.lineTo(x+4,edge+dir*6);
+   c.closePath();c.fillStyle=ratioColor;c.fill();lastMarker=x
+  }
+  run=null
+ }
  for(let i=0;i<data.wave.length;i++){
   const wavelength=data.wave[i];
   if(wavelength<a||wavelength>b)continue;
-  const v=y(data.values[i]);
-  if(!Number.isFinite(v)){finish();continue}
-  const x=xx(wavelength);
-  if(start===null){start=x;firstY=v;path.moveTo(x,v);fill.moveTo(x,one)}
-  else path.lineTo(x,v);
-  fill.lineTo(x,v);end=x
+  const f=axis.fraction(data.values[i]);
+  if(Number.isNaN(f)){finish();markRun();prev=null;continue}
+  const x=xx(wavelength),side=f>1?1:f<0?-1:0;
+  if(prev&&prev.side!==side){
+   const cross=direction=>{
+    const edge=direction>0?1:0;
+    const t=Number.isFinite(prev.f)?(edge-prev.f)/(f-prev.f):1;
+    append(prev.x+t*(x-prev.x),edge?top:bottom)
+   };
+   if(prev.side){markRun();cross(prev.side)}
+   if(side){cross(side);finish()}
+  }
+  if(!side)append(x,bottom-height*f);
+  else if(!run)run={x,side};
+  prev={x,f,side}
  }
- finish();
+ finish();markRun();
  c.fillStyle='#ffbe751b';c.fill(fill);
  c.lineJoin='round';c.lineCap='round';c.strokeStyle=ratioColor;c.lineWidth=1.65;c.stroke(path);
  c.restore();
+ if(ratioLimits&&!axis.inside){
+  const msg=axis.above&&axis.below?'范围内无采样点':axis.above?'全部高于上限':'全部低于下限';
+  label(msg+'，可恢复自动范围',(left+right)/2,top+height/2,'#d8e5f5','center',size,500,width-12);
+ }
  return y
 }
 function inPlot(g,p){
@@ -524,11 +610,12 @@ function draw(hi=false){
    });
    if(ratioData){
     const ratio=ratioData.values[index],yp=ratioY(ratio);
-    if(Number.isFinite(yp)){
+    if(Number.isFinite(yp)&&yp>=ratioTop&&yp<=axisBottom){
      dot(c,xp,yp,5,ratioColor);dot(c,xp,yp,2.5,'#0b1729')
     }
     const valueText=ratio===null?'无定义':ratio>=1e5||ratio>0&&ratio<.001?ratio.toExponential(4):Number(ratio.toPrecision(5));
-    tip+='<div class="tiprow" style="color:'+ratioColor+'"><b>光度比 · 双星 / 单星</b><span>'+valueText+'</span></div>'
+    const flag=yp<ratioTop?'▲ ':yp>axisBottom?'▼ ':'';
+    tip+='<div class="tiprow" style="color:'+ratioColor+'"><b>光度比 · 双星 / 单星</b><span>'+flag+valueText+'</span></div>'
    }
    const el=$('tip');el.innerHTML=tip;el.hidden=false;
    el.style.left=clamp(xp+16+el.offsetWidth>w?xp-el.offsetWidth-15:xp+16,0,w-el.offsetWidth)+'px';
