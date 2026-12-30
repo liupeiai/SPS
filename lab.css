@@ -72,7 +72,7 @@ summary::-webkit-details-marker{display:none}
 #pairButton{color:#79e3f6;font-size:.8rem;line-height:1.5;text-decoration:underline;text-underline-offset:3px}
 #pairButton:hover{color:white}
 .plot.with-ratio{min-height:clamp(445px,52vh,570px)}
-#ratioScale{position:absolute;right:21px;transform:translateY(-50%);font-size:.78rem;line-height:1.4;background:#162339;color:#e2e9f5;border:1px solid #354860;border-radius:6px;padding:3px 5px}
+#ratioScale{position:absolute;right:21px;transform:translateY(-50%);appearance:auto;width:auto;max-width:110px;height:28px;font-size:.78rem;line-height:1.4;background:#162339;color:#e2e9f5;border:1px solid #354860;border-radius:6px;padding:3px 5px}
 #ratioScale:hover{border-color:#ffbe75}
 .fullscreen .plotpanel{overflow-y:auto}
 .fullscreen .plot.with-ratio{min-height:352px}
