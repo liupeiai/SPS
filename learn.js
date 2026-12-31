@@ -155,7 +155,7 @@ function updateReading(){
  if(!active)return;
  const o=active,d=metalOf(o),L=atAge(o.age),unit=currentWaveUnit();
  const uv=displayWave(1500,unit),edge=displayWave(912,unit);
- const axis={e:'λLλ 表示每单位自然对数波长的光度',l:'Lλ 表示每 Å 的光度',n:'Lν 表示每 Hz 的光度'};
+ const axis={e:'λLλ 表示每单位自然对数波长的光度',l:'Lλ 表示每 '+unit.symbol+' 的本征光度（erg s⁻¹ '+unit.symbol+'⁻¹）。切换波长单位时，Lλ 和光谱纵轴范围会同步换算，波段积分光度保持不变',n:'Lν 表示每 Hz 的光度'};
  $('frameTag').textContent=view==='age'?'年龄序列':z?'z = '+z:'静止系';
  if(example){
   const same=(x,y)=>y&&Object.keys(initial).every(k=>x[k]===y[k]);

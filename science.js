@@ -185,6 +185,7 @@ function ageLimit(z){
  // Flat LCDM, H0=70, Omega_m=0.3, radiation neglected.
  return (977792.22/70)*2/(3*Math.sqrt(0.7))*Math.asinh(Math.sqrt(0.7/0.3)/(1+z)**1.5)
 }
-function spectralValue(x,f,mode){
- return mode==='l'?f:mode==='n'?f*x*x/CAA:f*x
+// x and f are always native Å and erg s⁻¹ Å⁻¹. Only Lλ changes per wavelength unit.
+function spectralValue(x,f,mode,angstromsPerUnit=1){
+ return mode==='l'?f*angstromsPerUnit:mode==='n'?f*x*x/CAA:f*x
 }

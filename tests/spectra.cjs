@@ -230,6 +230,45 @@ async function test(){
  assert.equal(ratioAxis(gaps,2,2,'auto',100).valid,false);
  assert.deepEqual(exportCSV('ratio',synthetic,0).trimEnd().split('\r\n').slice(1).map(r=>r.split(',').at(-1)),['2','','0','','']);
  console.log('PASS full-spectrum ratios, axis scaling, missing data and CSV');
+ // Check both CSV formats against the native grid, independently of display mode.
+ const relative=(x,y)=>assert.ok(Math.abs(x-y)<=Math.abs(y)*1e-12,x+' vs '+y);
+ const readCSV=(type,unit)=>exportCSV(type,duo,8,unit).trimEnd().split('\r\n').map(r=>r.split(','));
+ const integral=(x,y)=>x.slice(1).reduce((sum,v,i)=>sum+(v-x[i])*(y[i+1]+y[i])/2,0);
+ const nativeTotal=integral(duo[0].wave,duo[0].flux);
+ assert(nativeTotal>0);
+ for(const [key,k,shift] of [['A',1,0],['nm',10,1],['um',10000,4]]){
+  const unit=waveUnits[key],density='Llambda_erg_s-1_'+key+'-1';
+  const [sh,...specRows]=readCSV('spec',unit),[rh,...ratioRows]=readCSV('ratio',unit);
+  const waves=['lambda_rest_'+key,'lambda_obs_'+key];
+  assert.deepEqual(sh.slice(-5),[...waves,density,'Lnu_erg_s-1_Hz-1','lambda_Llambda_erg_s-1']);
+  assert.deepEqual(rh.slice(-5),[...waves,'binary_'+density,'single_'+density,'Llambda_binary_over_single']);
+  assert.equal(specRows.length,2*ratio.wave.length);
+  assert.equal(ratioRows.length,ratio.wave.length);
+  const rest=[],lum=[];
+  ratioRows.forEach((row,i)=>{
+   const x=ratio.wave[i];
+   relative(+row.at(-5),x/k);relative(+row.at(-4),9*x/k);
+   assert.equal(row.at(-1),body[i].at(-1));
+   for(const [j,o] of duo.entries()){
+    const f=o.flux[i],spec=specRows[i+j*ratio.wave.length];
+    assert.equal(spec.at(-5),row.at(-5));assert.equal(spec.at(-4),row.at(-4));
+    assert.equal(spec.at(-3),row.at(j-3));relative(+spec.at(-3),f*k);
+    relative(+spec.at(-2),f*x*x/CAA);relative(+spec.at(-1),f*x);
+    relative(+spec.at(-5)*+spec.at(-3),+spec.at(-1));
+   }
+   rest.push(+row.at(-5));lum.push(+row.at(-3));
+  });
+  relative(integral(rest,lum),nativeTotal);
+  for(const kind of ['e','n']){
+   assert.equal(spectralValue(1500,2,kind,k),spectralValue(1500,2,kind));
+   assert.deepEqual(convertSpectrumLimits([35,39],kind,true,waveUnits.A,unit),[35,39]);
+  }
+  for(const [logged,native,shown] of [[true,[35,39],[35+shift,39+shift]],[false,[0,2e37],[0,2*10**(37+shift)]]]){
+   assert.deepEqual(convertSpectrumLimits(native,'l',logged,waveUnits.A,unit),shown);
+   assert.deepEqual(convertSpectrumLimits(shown,'l',logged,unit,waveUnits.A),native);
+  }
+ }
+ console.log('PASS Lλ labels, scaled bounds, spectrum and ratio CSV, invariant band luminosity and Lν');
  assert.equal(pairs,117);
  console.log('PASS',pairs,'matched BPASS single/binary pairs');
 
@@ -261,6 +300,9 @@ async function test(){
   const s={id:nearestZ(key,.008),age:5,mass:6,sf:'s'};
   return {...s,...synth(s),track:track(s)};
  });
+ for(const type of ['info','age']){
+  assert.equal(exportCSV(type,group,8,waveUnits.um),exportCSV(type,group,8,waveUnits.A));
+ }
  for(const type of ['spec','info','track']){
   const [header,...rows]=exportCSV(type,group,8).trim().split('\r\n').map(line=>line.split(','));
   assert.equal(new Set(rows.map(row=>row[2]+row[header.indexOf('evolution')])).size,group.length);

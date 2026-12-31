@@ -5,7 +5,7 @@
 <title>SPS Lab · 星族合成实验室 | liupeiai</title>
 <meta name="description" content="使用 BC03 和 BPASS v2.2.1 探索全波段光谱，按相同 IMF、年龄和金属丰度同步比较单星与双星星族。支持 IMF 对比、年龄演化及 CSV 和 PNG 导出。">
 <link rel="stylesheet" href="style.css?v=bp221wide2">
-<link rel="stylesheet" href="lab.css?v=waveUnit1">
+<link rel="stylesheet" href="lab.css?v=densityUnit1">
 <link rel="icon" href="logo.svg">
 </head>
 <body>
@@ -14,7 +14,7 @@
  <nav><button class="tab active" data-tab="sed"><i data-i="wave"></i>光谱分析</button><button class="tab" data-tab="age"><i data-i="trend"></i>星族演化</button></nav>
  <div class="end"><a class="repo" target="_blank" rel="noopener noreferrer" href="https://github.com/liupeiai/SPS" title="打开 liupeiai/SPS 仓库" aria-label="GitHub · liupeiai/SPS"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9 21v-3.5c0-1 .4-1.8 1-2.4-4-.45-6.4-2.15-6.4-6.1 0-1.4.5-2.65 1.5-3.64C4.7 4.35 4.7 3 5.2 2c1.1 0 2.7.5 4.2 1.46 1.9-.5 3.6-.5 5.3 0C16 2.55 17.4 2 18.8 2c.46 1.2.45 2.45.07 3.4 1 .95 1.53 2.22 1.53 3.6 0 3.9-2.2 5.6-6.45 6.1.7.6 1.05 1.4 1.05 2.4V21M9 19c-3 .85-4.5 0-5.3-1.7-.4-.8-.9-1.25-1.7-1.4"/></svg><span>liupeiai / SPS</span></a><button id="help" class="text" aria-label="模型说明"><i data-i="book"></i><span>模型说明</span></button>
  <div class="pop"><button id="export" class="export" aria-expanded="false"><i data-i="download"></i><span>导出数据</span><i data-i="down"></i></button>
- <div id="exports" class="menu" hidden><button data-save="spec">光谱数据 · CSV</button><button data-save="ratio" id="exportRatio" hidden>光度比 · CSV</button><button data-save="info">参数与指标 · CSV</button><button data-save="age">演化数据 · CSV</button><button data-save="pic">当前图表 · PNG</button></div></div></div>
+ <div id="exports" class="menu" hidden><button data-save="spec">光谱数据 · CSV <span class="csvUnit">Å</span></button><button data-save="ratio" id="exportRatio" hidden>光度比 · CSV <span class="csvUnit">Å</span></button><button data-save="info">参数与指标 · CSV</button><button data-save="age">演化数据 · CSV</button><button data-save="pic">当前图表 · PNG</button></div></div></div>
 </div></header>
 <main class="wrap">
  <section class="intro" aria-label="星族合成实验室">
@@ -127,7 +127,7 @@
      <label for="waveMin">静止波长</label>
      <input id="waveMin" type="number" aria-label="起始静止波长（埃）" step="any" min="0" required>
      <span>–</span><input id="waveMax" type="number" aria-label="终止静止波长（埃）" step="any" min="0" required>
-     <select id="waveUnit" aria-label="波长单位" title="静止波长输入和横轴的显示单位">
+     <select id="waveUnit" aria-label="波长单位" title="同步换算波长、每单位波长的光度 Lλ 和 CSV 数据">
       <option value="A">Å</option><option value="nm">nm</option><option value="um">μm</option>
      </select>
      <button type="submit" aria-label="应用静止波长范围">应用</button>
@@ -191,7 +191,8 @@
 <p><b>光谱范围</b>　输入上下限后点击「应用」，只有上图纵轴会改变。勾选「光谱对数纵轴」时输入图上标出的 log₁₀ 刻度，例如 39 和 42。线性轴输入完整光度值，例如 1e39 和 1e42。每种光度单位和刻度组合分别保留设置。「自动范围」只恢复所在行的纵轴。▲ 和 ▼ 表示超出显示范围，悬停和 CSV 仍给出实际光度。</p>
 <p>纵轴 λLλ 表示每单位自然对数波长的光度，Lλ 和 Lν 分别为每单位波长和频率的光度。对数纵轴的数值以 10 为底。CSV 记录光谱库、IMF、幂律斜率、演化模式和模型版本。导出光谱时三种光度同时保留，CSV 中的 series 为 0 时表示当前星族，其余行按图例顺序编号。</p>
 <p><b>静止波长</b>　选择 Å、nm 或 μm，按所选单位输入起止波长并点击「应用」，也可在图中拖动放大。点击本行的「自动范围」可恢复「全波段」，保留单位、刻度和两幅图各自的纵轴设置。切换或叠加模型时，自动范围会随所有光谱的波长覆盖范围更新。</p>
-<p><b>波长单位</b>　1500 Å = 150 nm = 0.15 μm。切换单位时，输入框、两图共用的横轴、悬停读数和 PNG 会同步换算。输入框始终使用静止系波长。红移大于零时，横轴显示观测波长。Lλ 仍为每 Å 的光度，CSV 的波长列仍以 Å 为单位。</p>
+<p><b>波长与光度单位</b>　1500 Å = 150 nm = 0.15 μm。同一波段的积分光度保持不变。从每 Å 切换到每 nm 或每 μm 时，Lλ 的数值分别乘以 10 或 10,000。手动纵轴范围、悬停读数和 PNG 同步换算。λLλ、Lν 和双星与单星的光度比保持不变。</p>
+<p><b>CSV 单位</b>　光谱和光度比 CSV 使用所选单位导出静止系波长、观测波长和本征 Lλ。列名中的 A、nm、um 分别代表 Å、nm、μm。输入框始终填写静止系波长，红移大于零时横轴显示观测波长。红移只移动波长，不缩放本征光度。</p>
 <p><b>波长横轴</b>　「线性」让相同的波长差占据相同宽度，适合比较局部谱线。「对数」让相同的波长比占据相同宽度，适合查看全波段。「自动」在上限与下限之比大于 3.5 时使用对数轴，其余情况使用线性轴。两图共用横轴，切换刻度保留当前区间。</p>
 <p>BPASS 覆盖 1–100,000 Å，BC03 MILES 覆盖 5.6–360,000,000 Å，STELIB 与 BaSeL 覆盖 91–360,000,000 Å。切换「常用」可查看 200–25,000 Å。红移只改变横轴显示。CSV 导出始终保留每条曲线的全部波长范围。</p>
 <p>200–25,000 Å 采用 2500 个分箱的平均 Lλ 和几何中心波长。两端采用原始采样，BPASS 在 25,000 Å 以上保留边界并另外积分为 400 个波长箱。极短波和长波端可能包含零值、极小值或稀疏采样。对数轴不显示零值，模型范围外不外推。两模型统一采用 L☉ = 3.828 × 10³³ erg s⁻¹。仅供宽带趋势分析，不适合窄线测量。</p>
@@ -205,5 +206,5 @@
 <h3>参考文献</h3>
 <p><a href="https://doi.org/10.1046/j.1365-8711.2003.06897.x" target="_blank" rel="noopener">Bruzual &amp; Charlot 2003</a> · <a href="https://arxiv.org/abs/1712.04452" target="_blank" rel="noopener">Carnall et al. 2018</a> · <a href="https://doi.org/10.1093/mnras/sty1353" target="_blank" rel="noopener">Stanway &amp; Eldridge 2018</a> · <a href="https://doi.org/10.1086/174346" target="_blank" rel="noopener">Calzetti et al. 1994</a></p>
 </div></dialog>
-<script src="data/grid.js?v=bp221wide2"></script><script src="science.js?v=ratio1"></script><script src="app.js?v=waveUnit1"></script><script src="learn.js?v=waveUnit1"></script>
+<script src="data/grid.js?v=bp221wide2"></script><script src="science.js?v=densityUnit1"></script><script src="app.js?v=densityUnit1"></script><script src="learn.js?v=densityUnit1"></script>
 </body></html>

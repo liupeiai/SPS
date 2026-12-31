@@ -43,11 +43,11 @@ function bandLimits(list,key){
   opt:[3800,7600],nir:[7600,25000],long:[25000,max]};
  return ranges[key]
 }
-// Keep grids, zoom bounds, spectral densities and CSV in the original Å convention.
+// Keep grids, zoom and stored Lλ limits in Å. Convert only for display, input and export.
 const waveUnits={
- A:{symbol:'Å',angstroms:1,name:'埃'},
- nm:{symbol:'nm',angstroms:10,name:'纳米'},
- um:{symbol:'μm',angstroms:10000,name:'微米'}
+ A:{symbol:'Å',csv:'A',angstroms:1,name:'埃'},
+ nm:{symbol:'nm',csv:'nm',angstroms:10,name:'纳米'},
+ um:{symbol:'μm',csv:'um',angstroms:10000,name:'微米'}
 };
 function currentWaveUnit(){return waveUnits[$('waveUnit').value]||waveUnits.A}
 function fromAngstrom(x,unit,digits=10){return Number((x/unit.angstroms).toPrecision(digits))}
@@ -58,11 +58,20 @@ function waveTick(x,unit){
  const value=fromAngstrom(x,unit);
  return value>=1e5?value.toExponential().replace('e+','e'):String(value)
 }
+function convertSpectrumLimits(limits,quantity,logy,from,to){
+ if(!limits||quantity!=='l'||from===to)return limits;
+ const scale=to.angstroms/from.angstroms;
+ return limits.map(v=>Number((logy?v+log(scale):v*scale).toPrecision(15)))
+}
+function displayedLimits(){
+ return convertSpectrumLimits(spectrumLimits.get(spectrumKey()),mode,$('logy').checked,waveUnits.A,currentWaveUnit())
+}
 function updateWaveLabels(){
  const unit=currentWaveUnit(),wave=sets[s.id].wide.wavelengths;
  $('waveMin').setAttribute('aria-label','起始静止波长（'+unit.name+'）');
  $('waveMax').setAttribute('aria-label','终止静止波长（'+unit.name+'）');
- $('waveCoverage').textContent=waveInterval(wave[0],wave.at(-1),unit)
+ $('waveCoverage').textContent=waveInterval(wave[0],wave.at(-1),unit);
+ $$('.csvUnit').forEach(el=>{el.textContent=unit.symbol})
 }
 function updateBandTitles(list){
  const unit=currentWaveUnit();
@@ -223,6 +232,7 @@ $('waveScale').onchange=()=>{hover=drag=null;draw()};
 $('waveUnit').onchange=()=>{
  hover=drag=null;
  updateWaveLabels();
+ if(mode==='l')syncSpectrumRange(true);
  if(active)updateBandTitles(all());
  draw();window.updateReading?.()
 };
@@ -230,9 +240,9 @@ function syncSpectrumRange(force=false){
  const key=spectrumKey(),form=$('spectrumRange');
  if(!force&&key===form.dataset.axis)return;
  form.dataset.axis=key;
- const limits=spectrumLimits.get(key),logy=$('logy').checked;
- const example={e:[39,42],l:[35,39],n:[25,29]}[mode];
- const quantity=(logy?'log₁₀ ':'')+{e:'λLλ',l:'Lλ',n:'Lν'}[mode];
+ const limits=displayedLimits(),logy=$('logy').checked,unit=currentWaveUnit();
+ const example=convertSpectrumLimits({e:[39,42],l:[35,39],n:[25,29]}[mode],mode,true,waveUnits.A,unit);
+ const quantity=(logy?'log₁₀ ':'')+{e:'λLλ',l:'Lλ（每 '+unit.symbol+'）',n:'Lν'}[mode];
  const hint=logy?example.join(' – '):example.map(x=>'1e'+x).join(' – ');
  $('spectrumMin').value=limits?.[0]??'';
  $('spectrumMax').value=limits?.[1]??'';
@@ -240,7 +250,7 @@ function syncSpectrumRange(force=false){
  $('spectrumStatus').textContent=quantity+' · '+(limits?'已固定在 '+limits.join(' – '):'例如 '+hint)
 }
 function setSpectrumLimits(limits){
- if(limits)spectrumLimits.set(spectrumKey(),limits);
+ if(limits)spectrumLimits.set(spectrumKey(),convertSpectrumLimits(limits,mode,$('logy').checked,currentWaveUnit(),waveUnits.A));
  else spectrumLimits.delete(spectrumKey());
  syncSpectrumRange(true);
  hover=drag=null;draw()
@@ -294,8 +304,10 @@ const initialScale=params.get('xscale');
 $('waveScale').value=['linear','log'].includes(initialScale)?initialScale:'auto';
 const initialUnit=params.get('unit');
 $('waveUnit').value=['nm','um'].includes(initialUnit)?initialUnit:'A';
+if(params.get('yaxis')==='llambda')mode='l';
 setRatioLimits(openPair&&!ratioRangeError(initialLimits,'auto')?initialLimits:null);
-if(!spectrumRangeError(initialSpectrum,true))spectrumLimits.set('e-log',initialSpectrum);
+if(!spectrumRangeError(initialSpectrum,true))
+ spectrumLimits.set(mode+'-log',convertSpectrumLimits(initialSpectrum,mode,true,currentWaveUnit(),waveUnits.A));
 $('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').close();
 $('guide').onclick=e=>{if(e.target===$('guide')&&(e.clientX<$('guide').getBoundingClientRect().left||e.clientX>$('guide').getBoundingClientRect().right))$('guide').close()};
 function full(){const f=document.body.classList.toggle('fullscreen');$('expand').innerHTML='<i>'+icon(f?'shrink':'expand')+'</i>';$('expand').title=f?'退出放大':'放大图表';$('expand').setAttribute('aria-label',$('expand').title);hover=null}
@@ -410,7 +422,7 @@ function showScale(selector,logarithmic){
  if(selector.options[0].text!==auto)selector.options[0].text=auto;
  return scale
 }
-function yunit(){return mode==='l'?'Lλ  (erg s⁻¹ Å⁻¹)':mode==='n'?'Lν  (erg s⁻¹ Hz⁻¹)':'λLλ  (erg s⁻¹)'}
+function yunit(){return mode==='l'?'Lλ  (erg s⁻¹ '+currentWaveUnit().symbol+'⁻¹)':mode==='n'?'Lν  (erg s⁻¹ Hz⁻¹)':'λLλ  (erg s⁻¹)'}
 function spectrumRangeError([low,high],logy){
  const span=high-low;
  if(!Number.isFinite(span)||span<=0)return '请输入有效的光谱范围，上限须大于下限。';
@@ -608,9 +620,9 @@ function draw(hi=false){
  const bottom=ratioData?ratioTop-48:axisBottom,ww=right-left,hh=bottom-top;
  const {logx,xx,inv}=horizontalAxis(a,b,left,right,age?'auto':$('waveScale').value);
  if(!age)showScale($('waveScale'),logx);
- const pts=list.map(o=>age?series(o).map(p=>[p.t,p.m[metric]]):o.wave.map((v,k)=>[v,spectralValue(v,o.flux[k],mode)]));
+ const pts=list.map(o=>age?series(o).map(p=>[p.t,p.m[metric]]):o.wave.map((v,k)=>[v,spectralValue(v,o.flux[k],mode,unit.angstroms)]));
  const trans=y=>logy?(y>0?log(y):NaN):y;
- const bounds=age?null:spectrumLimits.get(spectrumKey());
+ const bounds=age?null:displayedLimits();
  const fixed=bounds?fixedSpectrumAxis(bounds,logy,hh):null;
  let lo=Infinity,hiY=-Infinity;
  for(const curve of pts)for(let j=0;j<curve.length;j++){
@@ -816,22 +828,28 @@ function save(type){
   c.fillStyle='#b0c4d8';c.font='32px Arial';c.fillText('Intrinsic stellar emission   ·   '+(view==='age'?'Age evolution':'Wavelength shift z = '+z),60,cvs.height-40);
   cvs.toBlob(b=>give(b,base+view+'.png'),'image/png');draw();return
  }
- give(new Blob([exportCSV(type,list,z)],{type:'text/csv;charset=utf-8'}),base+type+'.csv')
+ const unit=currentWaveUnit();
+ const suffix=(type==='spec'||type==='ratio')&&unit!==waveUnits.A?'_'+unit.csv:'';
+ give(new Blob([exportCSV(type,list,z,unit)],{type:'text/csv;charset=utf-8'}),base+type+suffix+'.csv')
 }
-function exportCSV(type,list,z){
+function exportCSV(type,list,z,unit=waveUnits.A){
  const cols=['series','model','IMF','SFH','Z','log10_Mformed_Msun','selected_age_Myr','wavelength_redshift','model_version','IMF_lower_Msun','IMF_upper_Msun','IMF_alpha2_broken','spectral_library','IMF_alpha_single','evolution'];
  const root=(o,i)=>[i,nameOf(o),modelOf(o).imf,o.sf==='s'?'SSP':'constant_SFR',metalOf(o),o.mass,o.age,z,modelOf(o).source,0.1,modelOf(o).limit,modelOf(o).slope??'',libraries[modelOf(o).library].title,modelOf(o).single??'',modelOf(o).evolution];
  const out=[];
+ const waveCols=['lambda_rest_'+unit.csv,'lambda_obs_'+unit.csv];
+ const densityCol='Llambda_erg_s-1_'+unit.csv+'-1';
+ const wavelengths=x=>[unit===waveUnits.A?x:fromAngstrom(x,unit,15),fromAngstrom(x*(1+z),unit,15)];
+ const density=(x,f)=>spectralValue(x,f,'l',unit.angstroms);
  if(type==='ratio'){
   const pair=ratioSpectrum(list);
   if(!pair)throw Error('光度比需要同参数的 BPASS 双星和单星光谱');
   const {bin,sin,wave,values}=pair;
   const meta=root(bin,0).slice(1,-1);
-  out.push([...cols.slice(1,-1),'lambda_rest_A','lambda_obs_A','binary_Llambda_erg_s-1_A-1','single_Llambda_erg_s-1_A-1','Llambda_binary_over_single']);
-  wave.forEach((x,i)=>out.push([...meta,x,+(x*(1+z)).toFixed(6),bin.flux[i],sin.flux[i],values[i]??'']))
+  out.push([...cols.slice(1,-1),...waveCols,'binary_'+densityCol,'single_'+densityCol,'Llambda_binary_over_single']);
+  wave.forEach((x,i)=>out.push([...meta,...wavelengths(x),density(x,bin.flux[i]),density(x,sin.flux[i]),values[i]??'']))
  }else if(type==='spec'){
-  out.push([...cols,'lambda_rest_A','lambda_obs_A','Llambda_erg_s-1_A-1','Lnu_erg_s-1_Hz-1','lambda_Llambda_erg_s-1']);
-  list.forEach((o,i)=>o.wave.forEach((x,j)=>out.push([...root(o,i),x,+(x*(1+z)).toFixed(6),o.flux[j],spectralValue(x,o.flux[j],'n'),x*o.flux[j]])))
+  out.push([...cols,...waveCols,densityCol,'Lnu_erg_s-1_Hz-1','lambda_Llambda_erg_s-1']);
+  list.forEach((o,i)=>o.wave.forEach((x,j)=>out.push([...root(o,i),...wavelengths(x),density(x,o.flux[j]),spectralValue(x,o.flux[j],'n'),x*o.flux[j]])))
  }else{
   out.push([...cols,'age_Myr',...MET.map(x=>x[5])]);
   list.forEach((o,i)=>(type==='info'?[{t:o.age,m:o.m}]:series(o)).forEach(p=>out.push([...root(o,i),p.t,...p.m.map(v=>isFinite(v)?v:'')])))

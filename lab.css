@@ -99,6 +99,7 @@ summary::-webkit-details-marker{display:none}
 @media(max-width:700px){.plot.with-ratio{min-height:420px}#ratioScale{right:12px;font-size:.73rem;padding:3px}}
 .coverage{font-size:.78rem;color:#9bafc9;margin:2px 0 0 1px;line-height:1.45}
 .coverage span{font-variant-numeric:tabular-nums;color:#bcd8ed}
+.csvUnit{margin-left:auto;min-width:2.6em;padding:3px 5px;border-radius:5px;background:#183449;color:#8eeafa;font-size:.8rem;text-align:center}
 #ctls{gap:10px 14px}
 #ctls .bands{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;flex:0 0 100%}
 #ctls .bands button{padding:0 3px;white-space:nowrap;justify-content:center}
