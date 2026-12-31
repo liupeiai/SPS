@@ -103,16 +103,24 @@ summary::-webkit-details-marker{display:none}
 #ctls .bands{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;flex:0 0 100%}
 #ctls .bands button{padding:0 3px;white-space:nowrap;justify-content:center}
 #ctls .graphopts{flex:none}
-#waveRange{margin:0;flex:1 1 600px;container-type:inline-size}
-#waveRange .axisBounds{min-width:0}
-#waveRange input{width:92px}
+#waveRange{margin:0;flex:1 1 615px;column-gap:10px;container-type:inline-size}
+#waveRange .axisBounds{min-width:0;gap:6px}
+#waveRange .axisBounds label{min-width:4.4em}
+#waveRange input{width:88px;padding-inline:3px}
 .waveScaleControl{gap:7px;color:var(--axis-text);white-space:nowrap}
-#waveScale{appearance:auto;width:108px;height:30px;padding:0 5px;border:1px solid #384b65;border-radius:6px;background:#152338;color:#e2e9f5;font-size:inherit}
-#waveScale:hover{border-color:var(--axis-text)}
+#waveScale,#waveUnit{appearance:auto;width:108px;height:30px;padding:0 5px;border:1px solid #384b65;border-radius:6px;background:#152338;color:#e2e9f5;font-size:inherit}
+#waveUnit{flex:none;width:56px;color:var(--axis-text);background:var(--axis-bg);border-color:var(--axis-edge)}
+#waveScale:hover,#waveUnit:hover{border-color:var(--axis-text)}
 #rangeCaption{white-space:nowrap}
-@container (min-width:600px) and (max-width:720px){#rangeCaption{display:none}}
-@container (max-width:599px){#waveRange .axisBounds{flex:1 1 100%}}
-@container (max-width:359px){#rangeCaption{display:none}.waveScaleControl{margin-left:auto}}
+@container (min-width:615px) and (max-width:780px){#rangeCaption{display:none}}
+@container (max-width:614px){#waveRange .axisBounds{flex:1 1 100%}}
+@container (max-width:419px){#rangeCaption{display:none}.waveScaleControl{margin-left:auto}}
+@container (max-width:359px){
+ #waveRange .axisBounds{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto}
+ #waveRange .axisBounds label{grid-column:1/4}
+ #waveRange input{width:100%}
+ #waveUnit{grid-area:1/4}
+}
 @media(max-width:1100px){#ctls .graphopts{justify-content:space-between}}
 @media(max-width:1030px){#ctls .bands{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:550px){#waveRange input{font-size:.74rem;padding:4px 2px}#pairButton{font-size:.75rem}#ctls .bands button{font-size:.78rem}}

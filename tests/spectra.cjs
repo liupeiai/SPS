@@ -112,6 +112,25 @@ async function test(){
  near(synth(example).q/synth(pairedBPASS(example)).q,5.48642055);
  const duo=[example,pairedBPASS(example)].map(o=>({...o,...synth(o)}));
  const ratio=ratioSpectrum(duo);
+ // The selected unit changes only the displayed numbers. Preserve the shortest UV ticks.
+ for(const [key,expected] of [['A','1500 Å'],['nm','150 nm'],['um','0.15 μm']]){
+  const unit=waveUnits[key];
+  assert.equal(displayWave(1500,unit),expected);
+  for(const wavelength of [1,5.6,91,228,912,1215.67,1500,3800,6562.8,7600,1e5,3.6e8]){
+   assert.equal(toAngstrom(fromAngstrom(wavelength,unit),unit),wavelength);
+  }
+  for(const factor of [1,7.5,21]){
+   const ticks=xTicks(factor,1e5*factor,10,true);
+   const labels=ticks.map(x=>waveTick(x,unit));
+   assert(labels.every(t=>Number(t)>0));
+   assert.equal(new Set(labels).size,ticks.length);
+   labels.forEach((t,i)=>near(toAngstrom(Number(t),unit),ticks[i]));
+  }
+ }
+ assert.equal(waveInterval(1,1e5,waveUnits.um),'0.0001 – 10 μm');
+ assert.equal(waveInterval(3800,7600,waveUnits.nm),'380 – 760 nm');
+ assert.equal(displayWave(1500*(1+8),waveUnits.um),'1.35 μm');
+ console.log('PASS Å, nm and μm input conversion, redshifted labels and short-wave precision');
  // The wavelength transform used for the curves must be invertible for hover and drag.
  for(const [a,b] of [[1,1e5],[5.6,3.6e8],[3800,7600],[4000,4100],[912,3800]]){
   for(const mode of ['linear','log','auto']){
@@ -265,7 +284,7 @@ async function test(){
  console.log('PASS',seen.size,'independent SSP grids × 2 SFHs × 9 ages');
 }
 const app=read('app.js'),learn=read('learn.js');
-const parts=[app.slice(app.indexOf('function bandLimits('),app.indexOf('function displayWave(')),learn.slice(learn.indexOf('function compareKeys('),learn.indexOf('let original=')),app.slice(app.indexOf('const MET='),app.indexOf('const initial=')),
+const parts=[app.slice(app.indexOf('function bandLimits('),app.indexOf('function updateWaveLabels(')),learn.slice(learn.indexOf('function compareKeys('),learn.indexOf('let original=')),app.slice(app.indexOf('const MET='),app.indexOf('const initial=')),
  app.slice(app.indexOf('const nameOf='),app.indexOf('function info(')),
  app.slice(app.indexOf('function series('),app.indexOf('function spark(')),
  app.slice(app.indexOf('function tickStep('),app.indexOf('function showScale(')),

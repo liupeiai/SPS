@@ -43,13 +43,35 @@ function bandLimits(list,key){
   opt:[3800,7600],nir:[7600,25000],long:[25000,max]};
  return ranges[key]
 }
-function displayWave(x){
- if(x>=1e8)return +(x/1e8).toPrecision(5)+' cm';
- if(x>=1e7)return +(x/1e7).toPrecision(5)+' mm';
- if(x>=1e4)return +(x/1e4).toPrecision(5)+' μm';
- return +x.toPrecision(6)+' Å'
+// Keep grids, zoom bounds, spectral densities and CSV in the original Å convention.
+const waveUnits={
+ A:{symbol:'Å',angstroms:1,name:'埃'},
+ nm:{symbol:'nm',angstroms:10,name:'纳米'},
+ um:{symbol:'μm',angstroms:10000,name:'微米'}
+};
+function currentWaveUnit(){return waveUnits[$('waveUnit').value]||waveUnits.A}
+function fromAngstrom(x,unit,digits=10){return Number((x/unit.angstroms).toPrecision(digits))}
+function toAngstrom(x,unit){return Number((x*unit.angstroms).toPrecision(15))}
+function displayWave(x,unit){return fromAngstrom(x,unit,7)+' '+unit.symbol}
+function waveInterval(a,b,unit){return fromAngstrom(a,unit,7)+' – '+displayWave(b,unit)}
+function waveTick(x,unit){
+ const value=fromAngstrom(x,unit);
+ return value>=1e5?value.toExponential().replace('e+','e'):String(value)
 }
-const bandsInfo=[[228,'He II'],[504,'He I'],[912,'912 Å'],[1215.67,'Lyα'],[1549,'C IV'],[1640,'He II'],[1909,'C III]'],[2798,'Mg II'],[3646,'Balmer'],[3934,'Ca K'],[4000,'4000 Å'],[4340,'Hγ'],[4861,'Hβ'],[5175,'Mg b'],[5893,'Na D'],[6562.8,'Hα'],[8204,'Paschen'],[12818,'Paβ'],[18751,'Paα'],[21661,'Brγ']];
+function updateWaveLabels(){
+ const unit=currentWaveUnit(),wave=sets[s.id].wide.wavelengths;
+ $('waveMin').setAttribute('aria-label','起始静止波长（'+unit.name+'）');
+ $('waveMax').setAttribute('aria-label','终止静止波长（'+unit.name+'）');
+ $('waveCoverage').textContent=waveInterval(wave[0],wave.at(-1),unit)
+}
+function updateBandTitles(list){
+ const unit=currentWaveUnit();
+ $$('.bands [data-band]').forEach(button=>{
+  const [a,b]=bandLimits(list,button.dataset.band);
+  button.title=waveInterval(a,b,unit)+'（静止系）'
+ })
+}
+const bandsInfo=[[228,'He II'],[504,'He I'],[912],[1215.67,'Lyα'],[1549,'C IV'],[1640,'He II'],[1909,'C III]'],[2798,'Mg II'],[3646,'Balmer'],[3934,'Ca K'],[4000],[4340,'Hγ'],[4861,'Hβ'],[5175,'Mg b'],[5893,'Na D'],[6562.8,'Hα'],[8204,'Paschen'],[12818,'Paβ'],[18751,'Paα'],[21661,'Brγ']];
 function labelNumber(x,n=2){return Number(x.toFixed(n)).toString()}
 function atAge(x){return x>=1000?labelNumber(x/1000,5)+' Gyr':labelNumber(x,2)+' Myr'}
 function sup(x){return String(x).split('').map(c=>c==='-'?'⁻':'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||c).join('')}
@@ -65,7 +87,7 @@ function updateForm(){
  $('model').value=s.id[0];
  $('pairButton').textContent=linked?'退出同步对比':'同步对比单星与双星';
  $('pin').hidden=linked;
- $('waveCoverage').textContent=displayWave(sets[s.id].wide.wavelengths[0])+' – '+displayWave(sets[s.id].wide.wavelengths.at(-1));
+ updateWaveLabels();
  $('modeltext').innerHTML='<b>'+m.label+' <em>'+m.qual+'</em></b><span>'+(s.id[0]==='b'?'2016 更新版':'v2.2.1')+'</span>';
  const lib=$('library'),select=$('imf'),fixed=m.libs.length===1;
  if(lib.dataset.family!==s.id[0]){
@@ -107,6 +129,7 @@ function make(o,c){
 function render(){
  if(!active)return;
  const list=all();
+ if(view==='sed')updateBandTitles(list);
  ratioData=view==='sed'?ratioSpectrum(list):null;
  $('plot').classList.toggle('with-ratio',!!ratioData);
  $('exportRatio').hidden=$('ratioScale').hidden=$('ratioRange').hidden=!ratioData;
@@ -197,6 +220,12 @@ $('yaxis').onchange=e=>{mode=e.target.value;syncSpectrumRange();draw();window.up
 $('lines').onchange=()=>draw();
 $('logy').onchange=()=>{syncSpectrumRange();draw()};
 $('waveScale').onchange=()=>{hover=drag=null;draw()};
+$('waveUnit').onchange=()=>{
+ hover=drag=null;
+ updateWaveLabels();
+ if(active)updateBandTitles(all());
+ draw();window.updateReading?.()
+};
 function syncSpectrumRange(force=false){
  const key=spectrumKey(),form=$('spectrumRange');
  if(!force&&key===form.dataset.axis)return;
@@ -251,6 +280,7 @@ $('ratioScale').onchange=e=>{
 $('reset').addEventListener('click',()=>{
  spectrumLimits.clear();delete $('spectrumRange').dataset.axis;
  $('waveScale').value='auto';
+ $('waveUnit').value='A';
  $('ratioScale').value=$('ratioScale').dataset.previous='auto';setRatioLimits(null)
 },true);
 function readBounds(prefix){
@@ -262,6 +292,8 @@ function readBounds(prefix){
 const initialLimits=readBounds('r'),initialSpectrum=readBounds('y');
 const initialScale=params.get('xscale');
 $('waveScale').value=['linear','log'].includes(initialScale)?initialScale:'auto';
+const initialUnit=params.get('unit');
+$('waveUnit').value=['nm','um'].includes(initialUnit)?initialUnit:'A';
 setRatioLimits(openPair&&!ratioRangeError(initialLimits,'auto')?initialLimits:null);
 if(!spectrumRangeError(initialSpectrum,true))spectrumLimits.set('e-log',initialSpectrum);
 $('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').close();
@@ -284,9 +316,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('guide').open){m
 $('waveRange').onsubmit=e=>{
  e.preventDefault();
  if(!active||busy||view!=='sed')return;
- const a=$('waveMin').valueAsNumber,b=$('waveMax').valueAsNumber;
+ const unit=currentWaveUnit();
+ const a=toAngstrom($('waveMin').valueAsNumber,unit),b=toAngstrom($('waveMax').valueAsNumber,unit);
  const list=all(),[left,right]=bandLimits(list,'all');
- if(!(left<=a&&a<b&&b<=right)){notify('请输入 '+left+' 至 '+right+' Å 内的递增波长');return}
+ if(!(left<=a&&a<b&&b<=right)){notify('请输入 '+waveInterval(left,right,unit)+' 内的递增波长');return}
  if(!list.some(o=>o.wave.filter(x=>x>=a&&x<=b).length>=2)){notify('范围太窄，至少需要两个采样点');return}
  zoom=[a,b];hover=null;draw()
 };
@@ -561,12 +594,13 @@ function draw(hi=false){
  const limits=age?[1,13800]:bandLimits(list,band);
  if(!age&&zoom&&!list.some(o=>o.wave.some(x=>x>=zoom[0]&&x<=zoom[1])))zoom=null;
  const [a,b]=zoom||limits;
+ const unit=currentWaveUnit();
  if(!age){
   const inputs=[$('waveMin'),$('waveMax')];
   if(!inputs.includes(document.activeElement)&&!hover){
-   inputs.forEach((el,i)=>{if(document.activeElement!==el)el.value=+[a,b][i].toPrecision(9)})
+   inputs.forEach((el,i)=>{el.value=fromAngstrom([a,b][i],unit)})
   }
-  $('rangeCaption').textContent=displayWave(a)+' – '+displayWave(b);
+  $('rangeCaption').textContent=waveInterval(a,b,unit);
   selectButtons('band',zoom?'custom':band);
  }
  const left=small?46:62,right=w-(small?12:21),top=small?32:38,axisBottom=h-(small?60:64);
@@ -623,8 +657,7 @@ function draw(hi=false){
   const x=xx(t/factor);
   if(x-prev<(small?45:55))continue;
   grid.push(x);line(c,x,top,x,bottom,'#223147',.8);
-  const tick=Number(t.toPrecision(10));
-  const text=tick>=1e5?tick.toExponential().replace('e+','e'):labelNumber(tick,3);
+  const text=age?labelNumber(t,3):waveTick(t,unit);
   const width=small?42:52;
   label(text,Math.min(x,w-width/2-2),axisBottom+23,'#97aac3','center',small?11.5:13,400,width);
   prev=x
@@ -643,7 +676,7 @@ function draw(hi=false){
   for(const [v,col] of stops)if(v>a&&v<b)bar.addColorStop((xx(v)-left)/ww,col);
   c.fillStyle=bar;c.fillRect(left,axisBottom+3,ww,5)
  }
- const xcap=age?'星族年龄 t  (Myr)':frame+' λ  (Å)';
+ const xcap=age?'星族年龄 t  (Myr)':frame+' λ  ('+unit.symbol+')';
  label(xcap+(logx?'   ·   对数':age?'':'   ·   线性'),(left+right)/2,h-9,'#b3c4da','center',small?12:14);
  c.save();c.beginPath();c.rect(left,top,ww,hh);c.clip();
  if(!age&&$('lines').checked){
@@ -652,7 +685,8 @@ function draw(hi=false){
   for(const [v,tag] of bandsInfo){
    const x=xx(v);if(!pri.includes(v)||x-left<16||x>right-15||x-last<(small?39:52))continue;
    markers.push(x);c.setLineDash([4,5]);line(c,x,top+20,x,bottom,'#7c92b791');c.setLineDash([]);
-   label(z&&v===912?'Ly limit':tag,x,top+8,'#abbdd7','center',small?10.5:12.5);last=x
+   const name=tag||(!z?displayWave(v,unit):v===912?'Ly limit':'D4000');
+   label(name,x,top+8,'#abbdd7','center',small?10.5:12.5);last=x
   }
  }
  const indexes=list.map((_,i)=>i).reverse();
@@ -714,7 +748,7 @@ function draw(hi=false){
    c.setLineDash([4,3]);line(c,xp,top,xp,bottom,'#accce4');
    if(ratioData)line(c,xp,ratioTop,xp,axisBottom,'#accce4');
    c.setLineDash([]);
-   let tip='<strong>'+(age?atAge(value):labelNumber(value*factor,1)+' Å'+(z?' · 静止 '+labelNumber(value,1)+' Å':''))+'</strong>';
+   let tip='<strong>'+(age?atAge(value):displayWave(value*factor,unit)+(z?' · 静止 '+displayWave(value,unit):''))+'</strong>';
    if(age)tip+=MET[metric][0];else tip+=yunit();
    list.forEach((o,i)=>{
     const inside=value>=o.wave[0]&&value<=o.wave.at(-1);
