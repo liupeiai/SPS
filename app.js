@@ -92,7 +92,7 @@ function updateForm(){
   const el=$(id);el.value=v;el.style.setProperty('--p',(v-el.min)/(el.max-el.min)*100+'%')
  }
  $('age').setAttribute('aria-valuetext',atAge(s.age));$('zi').setAttribute('aria-valuetext',String(metalOf(s)));
- selectButtons('sf',s.sf);selectButtons('band',band);selectButtons('tab',view);
+ selectButtons('sf',s.sf);selectButtons('band',zoom?'custom':band);selectButtons('tab',view);
  $('yaxis').value=mode;$('metric').value=metric;$('plotTitle').textContent=view==='sed'?'光谱能量分布':'星族演化';
  $('mwrap').hidden=$('actls').hidden=view==='sed';$('ywrap').hidden=$('ctls').hidden=$('spectrumRange').hidden=view!=='sed';
  if(view==='sed')syncSpectrumRange()
@@ -273,7 +273,7 @@ document.addEventListener('click',e=>{
  if(d.stat&&!busy)switchView('age',+d.stat);
  if(d.tab)switchView(d.tab);
  if(d.del&&!unlink()){pinned.splice(+d.del,1);render()}
- if(d.band){band=d.band;zoom=null;hover=null;selectButtons('band',band);draw();window.updateReading?.()}
+ if(d.band){band=d.band;zoom=null;hover=drag=null;selectButtons('band',band);draw();window.updateReading?.()}
  if(d.save&&!busy)save(d.save)
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('guide').open){menu(false);if(document.body.classList.contains('fullscreen'))full();else{zoom=null;hover=null;draw()}}});
