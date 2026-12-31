@@ -112,6 +112,24 @@ async function test(){
  near(synth(example).q/synth(pairedBPASS(example)).q,5.48642055);
  const duo=[example,pairedBPASS(example)].map(o=>({...o,...synth(o)}));
  const ratio=ratioSpectrum(duo);
+ // The wavelength transform used for the curves must be invertible for hover and drag.
+ for(const [a,b] of [[1,1e5],[5.6,3.6e8],[3800,7600],[4000,4100],[912,3800]]){
+  for(const mode of ['linear','log','auto']){
+   const {xx,inv,logx}=horizontalAxis(a,b,46,824,mode);
+   assert.equal(logx,mode==='log'||(mode==='auto'&&b/a>3.5));
+   near(xx(a),46);near(xx(b),824);
+   near(inv(435),logx?Math.sqrt(a*b):(a+b)/2);
+   for(const px of [46,47,321,435,720,824])near(xx(inv(px)),px);
+   for(const factor of [1,7.5,21]){
+    const ticks=xTicks(a*factor,b*factor,8,logx);
+    assert(ticks.length>=2);
+    assert(ticks.every((t,i)=>t>=a*factor&&t<=b*factor&&(!i||t>ticks[i-1])));
+   }
+  }
+ }
+ assert(!horizontalAxis(100,350,0,100).logx);
+ assert(horizontalAxis(100,351,0,100).logx);
+ console.log('PASS automatic, linear and log wavelength axes, zoom coordinates and redshifted ticks');
  // The upper plot accepts tick labels in log mode and full CGS values in linear mode.
  for(const limits of [[42,39],[39,39],[NaN,1],[0,Infinity],[1,1+Number.EPSILON]]){
   assert(spectrumRangeError(limits,true));
@@ -250,7 +268,7 @@ const app=read('app.js'),learn=read('learn.js');
 const parts=[app.slice(app.indexOf('function bandLimits('),app.indexOf('function displayWave(')),learn.slice(learn.indexOf('function compareKeys('),learn.indexOf('let original=')),app.slice(app.indexOf('const MET='),app.indexOf('const initial=')),
  app.slice(app.indexOf('const nameOf='),app.indexOf('function info(')),
  app.slice(app.indexOf('function series('),app.indexOf('function spark(')),
- app.slice(app.indexOf('function tickStep('),app.indexOf('function xTicks(')),
+ app.slice(app.indexOf('function tickStep('),app.indexOf('function showScale(')),
  app.slice(app.indexOf('function sup('),app.indexOf('function fmt(')),
  app.slice(app.indexOf('function spectrumRangeError('),app.indexOf('function drawRatio(')),
  app.slice(app.indexOf('function exportCSV('),app.indexOf('const ro=new ResizeObserver'))];

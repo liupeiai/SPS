@@ -196,6 +196,7 @@ $('toSed').onclick=()=>switchView('sed');
 $('yaxis').onchange=e=>{mode=e.target.value;syncSpectrumRange();draw();window.updateReading?.()};
 $('lines').onchange=()=>draw();
 $('logy').onchange=()=>{syncSpectrumRange();draw()};
+$('waveScale').onchange=()=>{hover=drag=null;draw()};
 function syncSpectrumRange(force=false){
  const key=spectrumKey(),form=$('spectrumRange');
  if(!force&&key===form.dataset.axis)return;
@@ -249,6 +250,7 @@ $('ratioScale').onchange=e=>{
 };
 $('reset').addEventListener('click',()=>{
  spectrumLimits.clear();delete $('spectrumRange').dataset.axis;
+ $('waveScale').value='auto';
  $('ratioScale').value=$('ratioScale').dataset.previous='auto';setRatioLimits(null)
 },true);
 function readBounds(prefix){
@@ -258,6 +260,8 @@ function readBounds(prefix){
  })
 }
 const initialLimits=readBounds('r'),initialSpectrum=readBounds('y');
+const initialScale=params.get('xscale');
+$('waveScale').value=['linear','log'].includes(initialScale)?initialScale:'auto';
 setRatioLimits(openPair&&!ratioRangeError(initialLimits,'auto')?initialLimits:null);
 if(!spectrumRangeError(initialSpectrum,true))spectrumLimits.set('e-log',initialSpectrum);
 $('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').close();
@@ -339,19 +343,39 @@ function spark(i){
 function dot(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
 function line(c,x,y,u,v,col,width=1){c.strokeStyle=col;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()}
 function tickStep(range,n){let d=range/n,k=10**Math.floor(log(d));return [1,2,2.5,5,10].find(v=>v*k>=d)*k}
+// Bounds remain in physical units. Both panels, the cursor and drag zoom share this mapping.
+function horizontalAxis(a,b,left,right,scale='auto'){
+ const width=right-left,logx=scale==='log'||(scale==='auto'&&b/a>3.5);
+ const span=logx?log(b/a):b-a;
+ const xx=x=>left+width*((logx?log(x/a):x-a)/span);
+ const inv=x=>logx?a*(b/a)**((x-left)/width):a+span*(x-left)/width;
+ return {logx,xx,inv}
+}
 function xTicks(a,b,num,logx){
  const vals=[];
  if(logx){
   const span=log(b/a),factor=span/num;
   for(let j=Math.floor(log(a));j<=Math.ceil(log(b));j++){
    const ns=factor>.69?[1]:factor>.37?[1,3]:factor>.20?[1,2,5]:[1,1.5,2,3,4,5,7];
-   ns.forEach(m=>{const z=m*10**j;if(z>=a*.99999&&z<=b*1.00001)vals.push(z)})
+   ns.forEach(m=>{const z=m*10**j;if(z>=a&&z<=b)vals.push(z)})
   }
-  if(vals.length>=3)return vals
+  if(vals.length>=3)return vals;
+  // On narrow log intervals use finer wavelength ticks, still positioned on the log axis.
+  vals.length=0
  }
- let st=tickStep(b-a,num);
- for(let x=Math.ceil(a/st)*st;x<=b*1.00001;x+=st)vals.push(x);
+ const step=tickStep(b-a,num),first=Math.ceil(a/step);
+ for(let i=0;i<=num;i++){
+  const x=(first+i)*step;
+  if(x>b)break;
+  if(x>=a)vals.push(x)
+ }
  return vals
+}
+function showScale(selector,logarithmic){
+ const scale=logarithmic?'对数':'线性';
+ const auto=selector.value==='auto'?'自动 · '+scale:'自动';
+ if(selector.options[0].text!==auto)selector.options[0].text=auto;
+ return scale
 }
 function yunit(){return mode==='l'?'Lλ  (erg s⁻¹ Å⁻¹)':mode==='n'?'Lν  (erg s⁻¹ Hz⁻¹)':'λLλ  (erg s⁻¹)'}
 function spectrumRangeError([low,high],logy){
@@ -434,10 +458,8 @@ function drawRatio(c,label,layout,data,hi){
  const width=right-left,height=bottom-top,selector=$('ratioScale');
  const axis=ratioAxis(data,a,b,selector.value,height,ratioLimits);
  const y=r=>bottom-height*axis.fraction(r),one=clamp(y(1),top,bottom),mid=top-24;
- const scale=axis.logarithmic?'对数':'线性';
+ const scale=showScale(selector,axis.logarithmic);
  selector.style.top=mid+'px';
- const auto=selector.value==='auto'?'自动 · '+scale:'自动';
- if(selector.options[0].text!==auto)selector.options[0].text=auto;
  const size=small?11:13;
  line(c,left,mid,left+16,mid,ratioColor,2);
  label('光度比  双星 / 单星',left+23,mid,ratioColor,'left',size+1,600,width-125);
@@ -547,12 +569,11 @@ function draw(hi=false){
   $('rangeCaption').textContent=displayWave(a)+' – '+displayWave(b);
   selectButtons('band',zoom?'custom':band);
  }
- const logx=b/a>3.5;
  const left=small?46:62,right=w-(small?12:21),top=small?32:38,axisBottom=h-(small?60:64);
  const ratioTop=ratioData?axisBottom-Math.round((axisBottom-top-48)*.36):null;
  const bottom=ratioData?ratioTop-48:axisBottom,ww=right-left,hh=bottom-top;
- const xx=x=>left+ww*(logx?log(x/a)/log(b/a):(x-a)/(b-a));
- const inv=x=>logx?a*(b/a)**((x-left)/ww):a+(b-a)*(x-left)/ww;
+ const {logx,xx,inv}=horizontalAxis(a,b,left,right,age?'auto':$('waveScale').value);
+ if(!age)showScale($('waveScale'),logx);
  const pts=list.map(o=>age?series(o).map(p=>[p.t,p.m[metric]]):o.wave.map((v,k)=>[v,spectralValue(v,o.flux[k],mode)]));
  const trans=y=>logy?(y>0?log(y):NaN):y;
  const bounds=age?null:spectrumLimits.get(spectrumKey());
@@ -595,13 +616,17 @@ function draw(hi=false){
   label(txt,left-9,y,'#9dafc7','right',small?11:13,400,left-11)
  }
  const ticks=xTicks(a*factor,b*factor,Math.max(3,Math.floor(ww/(small?60:83))),logx);
+ if(!age&&!logx&&ticks[0]>a*factor)ticks.unshift(a*factor);
  const grid=[],markers=[];
  let prev=-999;
  for(const t of ticks){
   const x=xx(t/factor);
   if(x-prev<(small?45:55))continue;
   grid.push(x);line(c,x,top,x,bottom,'#223147',.8);
-  label(t>=100000?t.toExponential(2).replace(/\.?0+e\+?/,'e').replace('e+','e'):labelNumber(t,3),Math.min(x,w-20),axisBottom+23);
+  const tick=Number(t.toPrecision(10));
+  const text=tick>=1e5?tick.toExponential().replace('e+','e'):labelNumber(tick,3);
+  const width=small?42:52;
+  label(text,Math.min(x,w-width/2-2),axisBottom+23,'#97aac3','center',small?11.5:13,400,width);
   prev=x
  }
  line(c,left,top,left,bottom,'#394962');
@@ -619,7 +644,7 @@ function draw(hi=false){
   c.fillStyle=bar;c.fillRect(left,axisBottom+3,ww,5)
  }
  const xcap=age?'星族年龄 t  (Myr)':frame+' λ  (Å)';
- label(xcap+(logx?'   ·   对数':''),(left+right)/2,h-9,'#b3c4da','center',small?12:14);
+ label(xcap+(logx?'   ·   对数':age?'':'   ·   线性'),(left+right)/2,h-9,'#b3c4da','center',small?12:14);
  c.save();c.beginPath();c.rect(left,top,ww,hh);c.clip();
  if(!age&&$('lines').checked){
   let last=-999;

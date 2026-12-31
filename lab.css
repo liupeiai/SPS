@@ -99,14 +99,20 @@ summary::-webkit-details-marker{display:none}
 @media(max-width:700px){.plot.with-ratio{min-height:420px}#ratioScale{right:12px;font-size:.73rem;padding:3px}}
 .coverage{font-size:.78rem;color:#9bafc9;margin:2px 0 0 1px;line-height:1.45}
 .coverage span{font-variant-numeric:tabular-nums;color:#bcd8ed}
-#ctls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px}
-#ctls .bands{grid-column:1/-1;display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:100%}
+#ctls{gap:10px 14px}
+#ctls .bands{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;flex:0 0 100%}
 #ctls .bands button{padding:0 3px;white-space:nowrap;justify-content:center}
-#waveRange{margin:0}
+#ctls .graphopts{flex:none}
+#waveRange{margin:0;flex:1 1 600px;container-type:inline-size}
 #waveRange .axisBounds{min-width:0}
 #waveRange input{width:92px}
+.waveScaleControl{gap:7px;color:var(--axis-text);white-space:nowrap}
+#waveScale{appearance:auto;width:108px;height:30px;padding:0 5px;border:1px solid #384b65;border-radius:6px;background:#152338;color:#e2e9f5;font-size:inherit}
+#waveScale:hover{border-color:var(--axis-text)}
 #rangeCaption{white-space:nowrap}
-@media(min-width:1101px) and (max-width:1250px){#rangeCaption{display:none}}
-@media(max-width:1100px){#ctls{grid-template-columns:minmax(0,1fr)}#ctls .graphopts{justify-content:space-between}}
+@container (min-width:600px) and (max-width:720px){#rangeCaption{display:none}}
+@container (max-width:599px){#waveRange .axisBounds{flex:1 1 100%}}
+@container (max-width:359px){#rangeCaption{display:none}.waveScaleControl{margin-left:auto}}
+@media(max-width:1100px){#ctls .graphopts{justify-content:space-between}}
 @media(max-width:1030px){#ctls .bands{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:550px){#waveRange input{font-size:.74rem;padding:4px 2px}#pairButton{font-size:.75rem}#ctls .bands button{font-size:.78rem}}
